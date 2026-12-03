@@ -69,3 +69,27 @@ npm run build && npm start   # 正式
 | 工作台・星盤圖 | 整宮制圓盤，兩種樣式（星座對齊／上升度數在左），標出相位線與七個赫密斯點 |
 | 工作台・主題切換 | 感情、事業、財務、健康：標出相關宮位與赫密斯點，總覽列出宮主星狀態 |
 | 工作台・分頁 | 總覽、行星狀態（分數明細）、關係矩陣（相位、接納、主宰）、赫密斯點、本年時運（小限）、黃道釋放（精神點／幸運點，三層） |
+
+## 獨立網頁版（不需伺服器）
+
+整個工作台打包成一個網頁，在瀏覽器內計算星盤。客戶資料存在使用者自己的 Claude 帳號（只有本人看得到），
+沒有 Claude 環境時改存本機瀏覽器；可匯出／匯入 JSON 備份。
+
+星曆不直接放 JPL 檔，而是先用 Skyfield + DE440s 算出各行星視黃經緯、恆星時修正、黃赤交角與 ΔT，
+擬合成切比雪夫多項式（1850–2149 年，約 5.8MB），瀏覽器只需計算多項式。
+
+```bash
+cd calc/tools
+HERMES_EPHEMERIS=/path/to/de440s.bsp python build_series.py hermes-series.bin
+HERMES_EPHEMERIS=/path/to/de440s.bsp python verify_series.py hermes-series.bin   # 與 Skyfield 直接計算比對
+
+cd ../../web
+node scripts/build-standalone.mjs ../calc/tools/hermes-series.bin   # → dist-standalone/
+
+# 與 Python 版逐項比對（星座、宮位、分數、相位、赫密斯點、小限、黃道釋放）
+cd scripts && HERMES_EPHEMERIS=/path/to/de440s.bsp PYTHONPATH=../../api:../../calc python make_reference.py 1500 /tmp/ref.json
+cd .. && npx esbuild scripts/compare-engine.ts --bundle --platform=node --outfile=/tmp/cmp.cjs && node /tmp/cmp.cjs ../calc/tools/hermes-series.bin /tmp/ref.json
+```
+
+比對結果（1,500 張隨機星盤，含各時區、LMT、夏令時間邊界）：所有星座、宮位、分數、相位、接納、主宰、
+赫密斯點、小限與黃道釋放日期都與 Python 版一致；行星位置最大差 1.2 角秒（發生在行星接近太陽時）。

@@ -43,9 +43,15 @@ export function ClientForm({ initial }: { initial?: Client }) {
     }
   }
 
+  const [confirmDelete, setConfirmDelete] = useState(false);
+
   async function remove() {
     if (!initial) return;
-    if (!window.confirm(`確定要刪除「${initial.name}」嗎？此動作無法復原。`)) return;
+    // 不用 window.confirm：在部分瀏覽環境會被擋下，改成按兩次確認
+    if (!confirmDelete) {
+      setConfirmDelete(true);
+      return;
+    }
     await api.deleteClient(initial.id);
     router.push("/");
   }
@@ -105,7 +111,11 @@ export function ClientForm({ initial }: { initial?: Client }) {
         <button className="primary" type="submit" disabled={busy}>{initial ? "儲存" : "建立並看星盤"}</button>
         <button type="button" onClick={() => router.back()}>取消</button>
         <span className="spacer" />
-        {initial && <button type="button" className="danger" onClick={remove}>刪除客戶</button>}
+        {initial && (
+          <button type="button" className="danger" onClick={remove} onBlur={() => setConfirmDelete(false)}>
+            {confirmDelete ? `確定刪除「${initial.name}」？再按一次` : "刪除客戶"}
+          </button>
+        )}
       </div>
     </form>
   );
