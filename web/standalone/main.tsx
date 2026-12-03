@@ -26,12 +26,22 @@ function StatusBar() {
     const text = await exportClients();
     const claude = (window as unknown as { claude?: Claude }).claude;
     const downloads = claude?.use ? await claude.use("downloads") : null;
+    const filename = `赫密斯客戶備份-${new Date().toISOString().slice(0, 10)}.json`;
     if (!downloads) {
-      setMsg("這裡無法存檔，請在瀏覽器中開啟本頁再匯出");
+      // 離線版：一般瀏覽器下載
+      const url = URL.createObjectURL(new Blob([text], { type: "application/json" }));
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = filename;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+      setMsg("已匯出備份");
       return;
     }
     try {
-      await downloads.save({ filename: `赫密斯客戶備份-${new Date().toISOString().slice(0, 10)}.json`, data: text });
+      await downloads.save({ filename, data: text });
       setMsg("已匯出備份");
     } catch (e: any) {
       setMsg(e?.code === "cancelled" ? "" : "匯出沒有完成");
@@ -43,7 +53,7 @@ function StatusBar() {
     try {
       const n = await importClients(await file.text());
       setMsg(`已匯入 ${n} 位客戶`);
-      window.dispatchEvent(new HashChangeEvent("hashchange"));
+      window.dispatchEvent(new Event("hermes:data-changed"));
     } catch (e) {
       setMsg(`匯入失敗：${e instanceof Error ? e.message : e}`);
     }
@@ -56,7 +66,7 @@ function StatusBar() {
       <div className="row small" style={{ gap: 8 }}>
         {p.error ? <span className="error">{p.error}</span>
           : !p.done && <span className="muted">星曆資料載入中 {pct}%</span>}
-        {kind === "local" && <span className="tag bad" title="資料只存在這台電腦的這個瀏覽器">資料只存在本機瀏覽器</span>}
+        {kind === "local" && <span className="tag bad" title="換電腦、換瀏覽器或清除瀏覽資料就看不到，請定期匯出備份">資料存在這台電腦的瀏覽器</span>}
         {kind === "cloud" && <span className="tag good" title="存在你的 Claude 帳號，只有你看得到">已同步到你的帳號</span>}
         {msg && <span className="muted">{msg}</span>}
         <button onClick={doExport}>匯出備份</button>
@@ -70,7 +80,14 @@ function StatusBar() {
 
 function App() {
   const route = useHashRoute();
-  const key = `${route.name}-${route.id ?? ""}`;
+  // 匯入資料後重新載入目前畫面
+  const [version, setVersion] = useState(0);
+  useEffect(() => {
+    const on = () => setVersion((v) => v + 1);
+    window.addEventListener("hermes:data-changed", on);
+    return () => window.removeEventListener("hermes:data-changed", on);
+  }, []);
+  const key = `${route.name}-${route.id ?? ""}-${version}`;
   return (
     <RouteContext.Provider value={route}>
       <StatusBar />
@@ -81,7 +98,7 @@ function App() {
         {route.name === "edit" && <EditClientPage />}
       </main>
       <footer className="page muted small" style={{ paddingTop: 0 }}>
-        計算：JPL DE440s 星曆（1850–2149 年），整宮制，回歸黃道。客戶資料只有你本人看得到。
+        計算：JPL DE440s 星曆（1850–2149 年），整宮制，回歸黃道。客戶資料不會上傳到任何伺服器以外的地方。
       </footer>
     </RouteContext.Provider>
   );

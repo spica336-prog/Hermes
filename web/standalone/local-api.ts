@@ -30,10 +30,24 @@ function setProgress(p: Progress) {
   listeners.forEach((fn) => fn(p));
 }
 
+function decodeBase64(text: string) {
+  const bin = atob(text.replace(/\s+/g, ""));
+  const buf = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) buf[i] = bin.charCodeAt(i);
+  return buf;
+}
+
 let seriesPromise: Promise<Series> | null = null;
 export function loadSeries(): Promise<Series> {
   seriesPromise ??= (async () => {
     try {
+      // 離線版把星曆擬合檔（base64）直接內嵌在 HTML 裡
+      const embedded = document.getElementById("hermes-series");
+      if (embedded?.textContent) {
+        const s = new Series(decodeBase64(embedded.textContent).buffer as ArrayBuffer);
+        setProgress({ loaded: 1, total: 1, done: true });
+        return s;
+      }
       // 網頁只接受文字型的附檔，星曆擬合檔以 base64 文字存放
       const res = await fetch("hermes-series.b64.txt");
       if (!res.ok || !res.body) throw new Error(`星曆檔下載失敗（${res.status}）`);
@@ -54,10 +68,7 @@ export function loadSeries(): Promise<Series> {
         text.set(c, off);
         off += c.length;
       }
-      const bin = atob(new TextDecoder().decode(text).replace(/\s+/g, ""));
-      const buf = new Uint8Array(bin.length);
-      for (let i = 0; i < bin.length; i++) buf[i] = bin.charCodeAt(i);
-      const s = new Series(buf.buffer);
+      const s = new Series(decodeBase64(new TextDecoder().decode(text)).buffer as ArrayBuffer);
       setProgress({ loaded, total: loaded, done: true });
       return s;
     } catch (e) {

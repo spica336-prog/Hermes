@@ -1,13 +1,16 @@
 // 產生獨立網頁版：dist-standalone/index.html（含程式與樣式）＋ hermes-series.b64.txt（星曆擬合檔，base64）
 //   node scripts/build-standalone.mjs path/to/hermes-series.bin
+//   node scripts/build-standalone.mjs path/to/hermes-series.bin --offline
+//     → dist-offline/赫密斯占星工作台.html：單一檔案，星曆內嵌，直接用瀏覽器打開，不需網路
 import { build } from "esbuild";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
-const out = resolve(root, "dist-standalone");
-const seriesPath = process.argv[2] ?? resolve(root, "../calc/tools/hermes-series.bin");
+const offline = process.argv.includes("--offline");
+const seriesPath = process.argv.slice(2).find((a) => !a.startsWith("--")) ?? resolve(root, "../calc/tools/hermes-series.bin");
+const out = resolve(root, offline ? "dist-offline" : "dist-standalone");
 mkdirSync(out, { recursive: true });
 
 const result = await build({
@@ -44,6 +47,28 @@ const html = `<title>赫密斯占星工作台</title>
 <div id="root"><p style="padding:24px">赫密斯占星工作台載入中…</p></div>
 <script>${js}</script>
 `;
-writeFileSync(resolve(out, "index.html"), html);
-writeFileSync(resolve(out, "hermes-series.b64.txt"), readFileSync(seriesPath).toString("base64"));
-console.log(`index.html ${(html.length / 1024).toFixed(0)} KB`);
+const b64 = readFileSync(seriesPath).toString("base64");
+if (offline) {
+  const page = `<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>赫密斯占星工作台</title>
+<style>${css}</style>
+</head>
+<body>
+<div id="root"><p style="padding:24px">赫密斯占星工作台載入中…</p></div>
+<script type="text/plain" id="hermes-series">${b64}</script>
+<script>${js}</script>
+</body>
+</html>
+`;
+  const file = resolve(out, "赫密斯占星工作台.html");
+  writeFileSync(file, page);
+  console.log(`${file} ${(page.length / 1048576).toFixed(1)} MB`);
+} else {
+  writeFileSync(resolve(out, "index.html"), html);
+  writeFileSync(resolve(out, "hermes-series.b64.txt"), b64);
+  console.log(`index.html ${(html.length / 1024).toFixed(0)} KB`);
+}

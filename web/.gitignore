@@ -3,4 +3,5 @@ node_modules/
 next-env.d.ts
 *.tsbuildinfo
 dist-standalone/
+dist-offline/
 *.bin
