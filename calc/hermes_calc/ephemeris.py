@@ -70,7 +70,7 @@ def _ecliptic_lonlat(t, target: str) -> tuple[float, float]:
     earth = eph["earth"]
     apparent = earth.at(t).observe(eph[target]).apparent()
     lat, lon, _ = apparent.frame_latlon(ecliptic_frame)
-    return lon.degrees % 360.0, lat.degrees
+    return float(lon.degrees % 360.0), float(lat.degrees)
 
 
 def _signed_delta(a: float, b: float) -> float:
@@ -100,4 +100,4 @@ def sun_altitude(t, latitude: float, longitude: float) -> float:
     eph = ephemeris()
     place = eph["earth"] + wgs84.latlon(latitude, longitude)
     alt, _, _ = place.at(t).observe(eph["sun"]).apparent().altaz()
-    return alt.degrees
+    return float(alt.degrees)

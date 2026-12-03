@@ -6,7 +6,7 @@
 - 產品規劃書：https://claude.ai/artifact/GqRWLcXiBS6ZnpeV7bwAjV
 - 技術架構：https://claude.ai/artifact/8Td6b3b4LJZPGVPc6a8TBn
 
-## calc：計算核心（第 4 步 · 階段 1）
+## calc：計算核心（第 4 步 · 階段 1、2）
 
 Python 套件 `hermes_calc`，輸入出生資料，輸出星盤、行星尊貴與分數、七個赫密斯點。
 
@@ -30,7 +30,9 @@ python -m pytest
 | `tables.py` | 廟旺陷弱、三分性（多羅修斯）、埃及界、外觀 |
 | `dignity.py` | 本質尊貴、日夜陣營、偶然狀態與分數 |
 | `lots.py` | 七個赫密斯點、定位星與視線 |
+| `relations.py` | 以星座判斷的相位、視線與不合意、入相出相、接納、主宰、圍攻 |
+| `timing.py` | 年度小限法、黃道釋放（回歸年，三層，含解結與高峰期） |
 
 實盤驗證：見 `calc/validation/README.md`（50 位名人與 astrotheme 對照）。
 
-尚未包含（第 2 階段）：行星關係（相位、接納、主宰、圍攻）及其計分、小限法、黃道釋放。
+加上 `--on 2026-12-03` 可指定查詢時運的日期。

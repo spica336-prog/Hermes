@@ -5,7 +5,11 @@ from __future__ import annotations
 import argparse
 import json
 
+from datetime import date
+
+from . import timing
 from .chart import compute_chart, format_position
+from .tables import SIGNS_ZH
 from .tables import PLANETS_ZH
 
 LOTS_ZH = {
@@ -21,6 +25,7 @@ def main() -> None:
     parser.add_argument("latitude", type=float, help="緯度，北緯為正")
     parser.add_argument("longitude", type=float, help="經度，東經為正")
     parser.add_argument("--json", action="store_true", help="輸出完整 JSON")
+    parser.add_argument("--on", help="查詢時運的日期，預設今天，例如 2026-12-03")
     args = parser.parse_args()
 
     chart = compute_chart(args.birth_local, args.tz, args.latitude, args.longitude)
@@ -46,6 +51,21 @@ def main() -> None:
         witness = "看得見" if lot["ruler_witnesses"] else "不合意"
         print(f"{zh}：{format_position(lot['longitude'])} 第 {lot['house']} 宮，定位星 {PLANETS_ZH[lot['ruler']]}（第 {lot['ruler_house']} 宮，{witness}）")
     print(f"幸運點與精神點：{chart.lots['fortune_spirit_relation']}")
+
+    on = date.fromisoformat(args.on) if args.on else date.today()
+    year = timing.profection(chart, on)
+    print()
+    print(f"{on}：{year['age']} 歲，小限第 {year['house']} 宮（{SIGNS_ZH[year['sign']]}），年主星 {PLANETS_ZH[year['lord_of_year']]}")
+    for lot in ("fortune", "spirit"):
+        cur = timing.zodiacal_releasing(chart, lot, on=on)["current"]
+        if cur:
+            parts = []
+            for level in ("level1", "level2", "level3"):
+                p = cur[level]
+                mark = "（高峰）" if p["fortune_angle"] else ""
+                mark += "（解結）" if p["loosing_of_bond"] else ""
+                parts.append(f"{SIGNS_ZH[p['sign']]}{mark} {p['start']}～{p['end']}")
+            print(f"黃道釋放・{LOTS_ZH[lot]}：" + " ／ ".join(parts))
 
 
 if __name__ == "__main__":

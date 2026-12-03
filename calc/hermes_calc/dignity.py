@@ -1,7 +1,6 @@
 """行星狀態：本質尊貴、日夜陣營、偶然狀態與分數（規格書第二節、第六節）。
 
-分數依規格書「評分規則（數字分數）」。需要行星關係才能判斷的三項
-（接納、被主宰或圍攻）屬第 2 階段的 relations 模組，這裡先不計分。
+分數依規格書「評分規則（數字分數）」。接納、被主宰與圍攻取自 relations 模組的結果。
 """
 
 from __future__ import annotations
@@ -18,6 +17,7 @@ SCORES = {
     "fast": 2, "slow": -2,
     "under_beams": -4,
     "in_sect": 2, "malefic_contrary_to_sect": -2,
+    "received": 2, "afflicted_by_contrary_malefic": -3,
 }
 
 UNDER_BEAMS_DEG = 15.0
@@ -98,6 +98,17 @@ def assess_planet(chart, planet: str, members: set[str]) -> dict:
     malefic_contrary = (planet == "mars" and chart.is_day) or (planet == "saturn" and not chart.is_day)
     if malefic_contrary:
         acc.append(("malefic_contrary_to_sect", SCORES["malefic_contrary_to_sect"]))
+    rel = chart.relations.get("planets", {}).get(planet, {})
+    received = bool(rel.get("received_by_domicile_lord"))
+    if received:
+        acc.append(("received", SCORES["received"]))
+    contrary = "mars" if chart.is_day else "saturn"
+    enc = rel.get("enclosure")
+    afflicted = contrary in rel.get("overcome_by", []) or bool(
+        enc and contrary in (enc["before"]["planet"], enc["after"]["planet"])
+    )
+    if planet != contrary and afflicted:
+        acc.append(("afflicted_by_contrary_malefic", SCORES["afflicted_by_contrary_malefic"]))
     accidental_score = sum(v for _, v in acc)
 
     if p.house in ANGULAR:
@@ -115,6 +126,8 @@ def assess_planet(chart, planet: str, members: set[str]) -> dict:
         "aversion_to_ascendant": p.house in AVERSION_TO_ASC,
         "under_beams": beams,
         "retrograde": p.retrograde,
+        "received_by_domicile_lord": received,
+        "afflicted_by_contrary_malefic": afflicted and planet != contrary,
         "essential_score": essential_score,
         "accidental_score": accidental_score,
         "total_score": essential_score + accidental_score,

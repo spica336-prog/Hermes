@@ -46,6 +46,7 @@ class Chart:
     warnings: list[str] = field(default_factory=list)
     dignities: dict = field(default_factory=dict)
     lots: dict = field(default_factory=dict)
+    relations: dict = field(default_factory=dict)
 
     def to_dict(self) -> dict:
         return asdict(self)
@@ -105,7 +106,7 @@ def compute_chart(birth_local: datetime | str, tz: str, latitude: float, longitu
 
     歷史夏令時間由 IANA 時區資料庫處理。東經、北緯為正。
     """
-    from . import dignity, lots  # 避免循環匯入
+    from . import dignity, lots, relations  # 避免循環匯入
 
     if isinstance(birth_local, str):
         birth_local = datetime.fromisoformat(birth_local)
@@ -156,6 +157,7 @@ def compute_chart(birth_local: datetime | str, tz: str, latitude: float, longitu
         sun_altitude=round(sun_alt, 4),
         warnings=warnings,
     )
+    chart.relations = relations.compute_relations(chart)
     chart.dignities = dignity.assess_chart(chart)
     chart.lots = lots.compute_lots(chart)
     return chart

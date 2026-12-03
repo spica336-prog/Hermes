@@ -144,8 +144,8 @@ def test_essential_examples():
 
 def test_jupiter_score_breakdown(day_chart):
     j = day_chart.dignities["jupiter"]
-    # 入旺 +4、第 10 宮 +5、順行 +4、快速 +2、屬日間陣營 +2
-    assert j["total_score"] == 17
+    # 入旺 +4、第 10 宮 +5、順行 +4、快速 +2、屬日間陣營 +2、被廟主月亮（摩羯，對分）接納 +2
+    assert j["total_score"] == 19
 
 
 def test_mercury_sect():
@@ -216,3 +216,82 @@ def test_civil_time_read_as_ut1():
     chart = compute_chart("1879-03-14T11:30", "LMT", 48.4, 10.0)
     assert close(chart.midheaven.longitude, 330 + 12 + 50 / 60, 2 / 60)
     assert close(chart.ascendant.longitude, 90 + 11 + 38 / 60, 2 / 60)
+
+
+# ── 行星關係 ────────────────────────────────────────────
+# 範例盤（1990-05-15 14:30 台北）：太陽金牛 24°、月亮摩羯 24°、水星金牛 8°℞、金星白羊 12°、
+# 火星雙魚 18°、木星巨蟹 9°、土星摩羯 25°℞，上升天秤
+
+from datetime import date
+
+from hermes_calc import timing
+
+
+def test_sign_based_aspects(day_chart):
+    pairs = day_chart.relations["pairs"]
+    assert pairs["sun-moon"]["aspect"] == "trine" and pairs["sun-moon"]["tight"]
+    assert pairs["moon-saturn"]["aspect"] == "conjunction"
+    assert pairs["venus-mars"]["aspect"] == "aversion" and not pairs["venus-mars"]["witnessing"]
+
+
+def test_applying_flag(day_chart):
+    # 月亮 24°20′ 快速追上土星 25°15′：入相
+    assert day_chart.relations["pairs"]["moon-saturn"]["applying"] is True
+
+
+def test_reception(day_chart):
+    # 火星在雙魚，廟主木星在巨蟹，與雙魚三分：木星接納火星
+    assert day_chart.relations["planets"]["mars"]["received_by_domicile_lord"]
+    assert day_chart.relations["pairs"]["mars-jupiter"]["reception"]["jupiter_receives_mars"] == "domicile"
+
+
+def test_overcoming(day_chart):
+    # 土星（摩羯）在金星（白羊）往後數第 10 個星座：上位四分
+    assert "saturn" in day_chart.relations["planets"]["venus"]["overcome_by"]
+    assert day_chart.relations["pairs"]["venus-saturn"]["overcoming"]["saturn_over_venus"] == "superior_square"
+
+
+def test_enclosure_requires_both_malefics():
+    from hermes_calc.relations import enclosure
+    from types import SimpleNamespace as NS
+
+    def pt(lon):
+        return NS(longitude=lon)
+
+    base = {"sun": pt(200), "moon": pt(250), "mercury": pt(185), "venus": pt(300), "jupiter": pt(330)}
+    enclosed = NS(points={**base, "mars": pt(100), "saturn": pt(106), "venus": pt(103)})
+    assert enclosure(enclosed, "venus") is not None
+    free = NS(points={**base, "mars": pt(100), "saturn": pt(106), "jupiter": pt(104), "venus": pt(103)})
+    assert enclosure(free, "venus") is None  # 木星的星體插在中間
+
+
+# ── 時間預測 ────────────────────────────────────────────
+
+def test_profection(day_chart):
+    year = timing.profection(day_chart, date(2026, 12, 3))  # 36 歲，回到第 1 宮
+    assert year["age"] == 36 and year["house"] == 1
+    assert year["lord_of_year"] == "venus"  # 上升天秤
+    assert timing.profection(day_chart, date(2027, 6, 1))["house"] == 2
+
+
+def test_zodiacal_releasing_level1(day_chart):
+    zr = timing.zodiacal_releasing(day_chart, "spirit", until_age=60)
+    first, second = zr["periods"][0], zr["periods"][1]
+    assert first["sign"] == day_chart.lots["spirit"]["sign"] == 10  # 水瓶，30 年
+    assert first["end"] == "2020-05-14"  # 30 回歸年 = 10957.3 日，比 30 個曆年少約 1 日
+    assert second["sign"] == 11  # 雙魚
+
+
+def test_zodiacal_releasing_loosing_of_bond(day_chart):
+    zr = timing.zodiacal_releasing(day_chart, "spirit", until_age=40)
+    subs = zr["periods"][0]["sub"]  # 水瓶 30 年 = 360 個月，超過 12 星座合計 211 個月
+    assert subs[0]["sign"] == 10 and not subs[0]["loosing_of_bond"]
+    assert subs[12]["loosing_of_bond"] and subs[12]["sign"] == 4  # 跳到對宮獅子
+    assert subs[-1]["end"] == zr["periods"][0]["end"]
+
+
+def test_zodiacal_releasing_current(day_chart):
+    zr = timing.zodiacal_releasing(day_chart, "fortune", on=date(2026, 12, 3))
+    cur = zr["current"]
+    assert cur["level1"]["start"] <= "2026-12-03" < cur["level1"]["end"]
+    assert cur["level3"]["start"] <= "2026-12-03" <= cur["level3"]["end"]
