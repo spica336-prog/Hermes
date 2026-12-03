@@ -1,0 +1,187 @@
+"""赫密斯占星 APP 後端。
+
+啟動：HERMES_PASSWORD=… HERMES_SECRET=… HERMES_EPHEMERIS=/path/de440.bsp uvicorn hermes_api.main:app
+"""
+
+from __future__ import annotations
+
+import os
+from datetime import date, datetime
+from zoneinfo import available_timezones
+
+from fastapi import Depends, FastAPI, HTTPException, Response
+from pydantic import BaseModel, Field, field_validator
+from sqlalchemy import or_, select
+from sqlalchemy.orm import Session
+
+from hermes_calc import compute_chart, timing
+from hermes_calc.chart import resolve_timezone
+
+from .auth import COOKIE_NAME, MAX_AGE, check_password, make_token, require_login
+from .db import Client, get_session, init_db
+
+app = FastAPI(title="Hermes API")
+
+
+@app.on_event("startup")
+def _startup() -> None:
+    init_db()
+
+
+# ── 登入 ────────────────────────────────────────────────
+
+class LoginIn(BaseModel):
+    password: str
+
+
+@app.post("/api/login")
+def login(body: LoginIn, response: Response):
+    if not check_password(body.password):
+        raise HTTPException(status_code=401, detail="密碼錯誤")
+    response.set_cookie(
+        COOKIE_NAME, make_token(), max_age=MAX_AGE, httponly=True, samesite="lax",
+        secure=os.environ.get("HERMES_COOKIE_SECURE", "1") == "1",
+    )
+    return {"ok": True}
+
+
+@app.post("/api/logout")
+def logout(response: Response):
+    response.delete_cookie(COOKIE_NAME)
+    return {"ok": True}
+
+
+@app.get("/api/me", dependencies=[Depends(require_login)])
+def me():
+    return {"ok": True}
+
+
+# ── 客戶資料 ────────────────────────────────────────────
+
+class BirthData(BaseModel):
+    birth_local: str = Field(description="當地出生時間，例如 1990-05-15T14:30")
+    tz: str = Field(description="IANA 時區、LMT 或 UTC±HH:MM")
+    latitude: float = Field(ge=-90, le=90)
+    longitude: float = Field(ge=-180, le=180)
+
+    @field_validator("birth_local")
+    @classmethod
+    def _valid_time(cls, v: str) -> str:
+        datetime.fromisoformat(v)
+        return v
+
+    @field_validator("tz")
+    @classmethod
+    def _valid_tz(cls, v: str) -> str:
+        try:
+            resolve_timezone(v, 0.0)
+        except Exception as exc:
+            raise ValueError(f"無法辨識的時區：{v}") from exc
+        return v
+
+
+class ClientIn(BirthData):
+    name: str = Field(min_length=1, max_length=200)
+    place: str = ""
+    time_source: str = ""
+    notes: str = ""
+
+
+class ClientOut(ClientIn):
+    id: int
+    sun_sign: int | None = None
+    asc_sign: int | None = None
+
+
+def _client_out(c: Client, with_signs: bool = False) -> ClientOut:
+    out = ClientOut(
+        id=c.id, name=c.name, birth_local=c.birth_local, tz=c.tz, latitude=c.latitude,
+        longitude=c.longitude, place=c.place, time_source=c.time_source, notes=c.notes,
+    )
+    if with_signs:
+        try:
+            chart = compute_chart(c.birth_local, c.tz, c.latitude, c.longitude)
+            out.sun_sign, out.asc_sign = chart.points["sun"].sign, chart.ascendant.sign
+        except ValueError:
+            pass
+    return out
+
+
+@app.get("/api/clients", dependencies=[Depends(require_login)])
+def list_clients(q: str = "", db: Session = Depends(get_session)) -> list[ClientOut]:
+    stmt = select(Client).order_by(Client.updated_at.desc())
+    if q:
+        stmt = stmt.where(or_(Client.name.contains(q), Client.place.contains(q), Client.notes.contains(q)))
+    return [_client_out(c, with_signs=True) for c in db.scalars(stmt)]
+
+
+@app.post("/api/clients", dependencies=[Depends(require_login)], status_code=201)
+def create_client(body: ClientIn, db: Session = Depends(get_session)) -> ClientOut:
+    c = Client(**body.model_dump())
+    db.add(c)
+    db.commit()
+    return _client_out(c)
+
+
+def _get(db: Session, client_id: int) -> Client:
+    c = db.get(Client, client_id)
+    if not c:
+        raise HTTPException(status_code=404, detail="找不到這位客戶")
+    return c
+
+
+@app.get("/api/clients/{client_id}", dependencies=[Depends(require_login)])
+def get_client(client_id: int, db: Session = Depends(get_session)) -> ClientOut:
+    return _client_out(_get(db, client_id))
+
+
+@app.put("/api/clients/{client_id}", dependencies=[Depends(require_login)])
+def update_client(client_id: int, body: ClientIn, db: Session = Depends(get_session)) -> ClientOut:
+    c = _get(db, client_id)
+    for k, v in body.model_dump().items():
+        setattr(c, k, v)
+    db.commit()
+    return _client_out(c)
+
+
+@app.delete("/api/clients/{client_id}", dependencies=[Depends(require_login)])
+def delete_client(client_id: int, db: Session = Depends(get_session)):
+    db.delete(_get(db, client_id))
+    db.commit()
+    return {"ok": True}
+
+
+# ── 星盤 ────────────────────────────────────────────────
+
+def _analysis(data: BirthData, on: date) -> dict:
+    try:
+        chart = compute_chart(data.birth_local, data.tz, data.latitude, data.longitude)
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    result = chart.to_dict()
+    result["timing"] = {
+        "on": on.isoformat(),
+        "profection": timing.profection(chart, on),
+        "releasing": {
+            lot: timing.zodiacal_releasing(chart, lot, until_age=100, on=on)
+            for lot in ("fortune", "spirit")
+        },
+    }
+    return result
+
+
+@app.get("/api/clients/{client_id}/chart", dependencies=[Depends(require_login)])
+def client_chart(client_id: int, on: date | None = None, db: Session = Depends(get_session)):
+    c = _get(db, client_id)
+    data = BirthData(birth_local=c.birth_local, tz=c.tz, latitude=c.latitude, longitude=c.longitude)
+    return _analysis(data, on or date.today())
+
+
+@app.post("/api/chart", dependencies=[Depends(require_login)])
+def preview_chart(body: BirthData, on: date | None = None):
+    return _analysis(body, on or date.today())
+
+
+@app.get("/api/timezones", dependencies=[Depends(require_login)])
+def timezones() -> list[str]:
+    return ["LMT"] + sorted(available_timezones())

@@ -1,0 +1,62 @@
+import os
+
+os.environ.setdefault("HERMES_PASSWORD", "test-pass")
+os.environ.setdefault("HERMES_SECRET", "test-secret")
+os.environ["DATABASE_URL"] = "sqlite:///./test_hermes.db"
+os.environ["HERMES_COOKIE_SECURE"] = "0"
+
+import pytest
+from fastapi.testclient import TestClient
+
+from hermes_api.db import Base, engine
+from hermes_api.main import app
+
+SAMPLE = {
+    "name": "範例客戶", "birth_local": "1990-05-15T14:30", "tz": "Asia/Taipei",
+    "latitude": 25.033, "longitude": 121.5654, "place": "台北", "time_source": "出生證明", "notes": "",
+}
+
+
+@pytest.fixture()
+def client():
+    Base.metadata.drop_all(engine)
+    Base.metadata.create_all(engine)
+    with TestClient(app) as c:
+        yield c
+
+
+def login(c):
+    assert c.post("/api/login", json={"password": "test-pass"}).status_code == 200
+
+
+def test_requires_login(client):
+    assert client.get("/api/clients").status_code == 401
+    assert client.post("/api/login", json={"password": "wrong"}).status_code == 401
+
+
+def test_client_crud_and_chart(client):
+    login(client)
+    created = client.post("/api/clients", json=SAMPLE).json()
+    listed = client.get("/api/clients").json()
+    assert listed[0]["id"] == created["id"] and listed[0]["sun_sign"] == 1 and listed[0]["asc_sign"] == 6
+    assert client.get("/api/clients", params={"q": "台北"}).json()
+    assert client.get("/api/clients", params={"q": "高雄"}).json() == []
+
+    chart = client.get(f"/api/clients/{created['id']}/chart", params={"on": "2026-12-03"}).json()
+    assert chart["is_day"] and chart["ascendant"]["sign"] == 6
+    assert chart["timing"]["profection"]["lord_of_year"] == "venus"
+    assert chart["timing"]["releasing"]["spirit"]["current"]["level1"]["sign"] == 11
+    assert "jupiter" in chart["dignities"] and "sun-moon" in chart["relations"]["pairs"]
+
+    updated = client.put(f"/api/clients/{created['id']}", json={**SAMPLE, "name": "改名"}).json()
+    assert updated["name"] == "改名"
+    assert client.delete(f"/api/clients/{created['id']}").status_code == 200
+    assert client.get(f"/api/clients/{created['id']}").status_code == 404
+
+
+def test_validation(client):
+    login(client)
+    assert client.post("/api/clients", json={**SAMPLE, "tz": "Mars/Base"}).status_code == 422
+    assert client.post("/api/clients", json={**SAMPLE, "birth_local": "昨天"}).status_code == 422
+    r = client.post("/api/chart", json={**SAMPLE, "birth_local": "1800-01-01T12:00"})
+    assert r.status_code == 422 and "星曆" in r.json()["detail"]

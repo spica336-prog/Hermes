@@ -1,0 +1,53 @@
+"""資料庫：本機開發用 SQLite，正式環境以 DATABASE_URL 指向 PostgreSQL。"""
+
+from __future__ import annotations
+
+import os
+from datetime import datetime, timezone
+
+from sqlalchemy import DateTime, Float, Integer, String, Text, create_engine
+from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, sessionmaker
+
+DATABASE_URL = os.environ.get("DATABASE_URL", "sqlite:///./hermes.db")
+
+engine = create_engine(
+    DATABASE_URL,
+    connect_args={"check_same_thread": False} if DATABASE_URL.startswith("sqlite") else {},
+)
+SessionLocal = sessionmaker(bind=engine, expire_on_commit=False)
+
+
+class Base(DeclarativeBase):
+    pass
+
+
+def _now() -> datetime:
+    return datetime.now(timezone.utc)
+
+
+class Client(Base):
+    __tablename__ = "clients"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    name: Mapped[str] = mapped_column(String(200))
+    birth_local: Mapped[str] = mapped_column(String(32))  # 當地時間 ISO 格式，例如 1990-05-15T14:30
+    tz: Mapped[str] = mapped_column(String(64))  # IANA 時區、LMT 或 UTC±HH:MM
+    latitude: Mapped[float] = mapped_column(Float)
+    longitude: Mapped[float] = mapped_column(Float)
+    place: Mapped[str] = mapped_column(String(200), default="")
+    time_source: Mapped[str] = mapped_column(String(100), default="")  # 出生時間來源，例如出生證明
+    notes: Mapped[str] = mapped_column(Text, default="")
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now, onupdate=_now)
+
+
+def init_db() -> None:
+    Base.metadata.create_all(engine)
+
+
+def get_session():
+    session = SessionLocal()
+    try:
+        yield session
+    finally:
+        session.close()
