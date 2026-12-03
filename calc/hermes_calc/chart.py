@@ -3,8 +3,11 @@
 from __future__ import annotations
 
 from dataclasses import asdict, dataclass, field
-from datetime import datetime
+import re
+from datetime import datetime, timedelta, timezone
 from zoneinfo import ZoneInfo
+
+from skyfield.errors import EphemerisRangeError
 
 from . import angles, ephemeris
 from .tables import SIGNS, SIGNS_ZH
@@ -80,6 +83,23 @@ def format_position(longitude: float) -> str:
     return f"{SIGNS_ZH[sign]} {deg}°{minutes:02d}′"
 
 
+def resolve_timezone(tz: str, longitude: float):
+    """時區參數可為：
+    - IANA 時區名稱，例如 Asia/Taipei（含歷史夏令時間）
+    - "LMT"：出生地的地方平時，偏移量 = 經度 / 15 小時。適用於各地採用標準時區以前的出生資料，
+      例如 1879 年的德國烏爾姆。IANA 的 LMT 只對應時區代表城市，不適用其他地點。
+    - 固定偏移，例如 "UTC+05:30"、"UTC-04:00"
+    """
+    if tz.upper() == "LMT":
+        return timezone(timedelta(seconds=round(longitude * 240)))
+    match = re.fullmatch(r"UTC([+-])(\d{1,2}):(\d{2})(?::(\d{2}))?", tz.upper())
+    if match:
+        sign = 1 if match.group(1) == "+" else -1
+        h, m, s = int(match.group(2)), int(match.group(3)), int(match.group(4) or 0)
+        return timezone(sign * timedelta(hours=h, minutes=m, seconds=s))
+    return ZoneInfo(tz)
+
+
 def compute_chart(birth_local: datetime | str, tz: str, latitude: float, longitude: float) -> Chart:
     """計算本命盤。birth_local 為出生地當地時間（不含時區），tz 為 IANA 時區名稱，例如 Asia/Taipei。
 
@@ -91,15 +111,22 @@ def compute_chart(birth_local: datetime | str, tz: str, latitude: float, longitu
         birth_local = datetime.fromisoformat(birth_local)
     if birth_local.tzinfo is not None:
         raise ValueError("birth_local 請給當地時間，不要帶時區；時區用 tz 參數指定")
-    aware = birth_local.replace(tzinfo=ZoneInfo(tz))
+    aware = birth_local.replace(tzinfo=resolve_timezone(tz, longitude))
     ts = ephemeris.timescale()
-    t = ts.from_datetime(aware)
+    # 民用時間（含 1972 年以前的標準時與地方平時）是以平太陽為準的世界時，
+    # 因此以 UT1 解讀。若用 Skyfield 的 UTC，1972 年以前會固定差 TAI−UTC 與 ΔT，
+    # 1879 年約差 50 秒，上升點會偏移約 10 角分。
+    utc = aware.astimezone(timezone.utc)
+    t = ts.ut1(utc.year, utc.month, utc.day, utc.hour, utc.minute, utc.second + utc.microsecond / 1e6)
 
     asc_lon = angles.ascendant(t, latitude, longitude)
     asc_sign = sign_of(asc_lon)
     mc_lon = angles.midheaven(t, longitude)
 
-    bodies = ephemeris.body_positions(t)
+    try:
+        bodies = ephemeris.body_positions(t)
+    except EphemerisRangeError as exc:
+        raise ValueError(f"出生日期超出目前星曆檔的範圍：{exc.start_time.utc_iso()} 至 {exc.end_time.utc_iso()}") from exc
     points = {
         name: make_point(name, b.longitude, asc_sign, b.speed, b.latitude)
         for name, b in bodies.items()
@@ -119,7 +146,7 @@ def compute_chart(birth_local: datetime | str, tz: str, latitude: float, longitu
     chart = Chart(
         birth_local=birth_local.isoformat(),
         timezone=tz,
-        birth_utc=t.utc_iso(),
+        birth_utc=utc.strftime("%Y-%m-%dT%H:%M:%SZ"),
         latitude=latitude,
         longitude=longitude,
         ascendant=make_point("ascendant", asc_lon, asc_sign),

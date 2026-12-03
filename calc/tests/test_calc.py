@@ -7,6 +7,7 @@
 """
 
 import math
+import os
 
 import pytest
 
@@ -187,3 +188,31 @@ def test_sign_relation():
     assert sign_relation(0, 4) == "trine"
     assert sign_relation(0, 1) == "aversion" and sign_relation(0, 7) == "aversion"
     assert sign_relation(11, 1) == "sextile"
+
+
+# ── 時區與世界時 ────────────────────────────────────────
+
+needs_de440 = pytest.mark.skipif(
+    not os.environ.get("HERMES_EPHEMERIS"), reason="1879 年超出 de421 範圍，需設定 HERMES_EPHEMERIS 指向 DE440"
+)
+
+
+@needs_de440
+def test_lmt_offset_from_longitude():
+    # 烏爾姆東經 10°：地方平時比格林威治早 40 分鐘
+    chart = compute_chart("1879-03-14T11:30", "LMT", 48.4, 10.0)
+    assert chart.birth_utc.startswith("1879-03-14T10:50")
+
+
+def test_fixed_offset():
+    chart = compute_chart("1929-01-15T12:00", "UTC-06:00", 33.75, -84.38)
+    assert chart.birth_utc.startswith("1929-01-15T18:00")
+
+
+@needs_de440
+def test_civil_time_read_as_ut1():
+    # 愛因斯坦：astrotheme／astro.com 為上升巨蟹 11°38′、天頂雙魚 12°50′。
+    # 若誤用 Skyfield 的 UTC，1879 年會差約 50 秒，天頂偏 13′。
+    chart = compute_chart("1879-03-14T11:30", "LMT", 48.4, 10.0)
+    assert close(chart.midheaven.longitude, 330 + 12 + 50 / 60, 2 / 60)
+    assert close(chart.ascendant.longitude, 90 + 11 + 38 / 60, 2 / 60)
