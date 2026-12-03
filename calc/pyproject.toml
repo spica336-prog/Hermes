@@ -1,0 +1,16 @@
+[project]
+name = "hermes-calc"
+version = "0.1.0"
+description = "赫密斯占星計算核心（星盤、尊貴、赫密斯點）"
+requires-python = ">=3.11"
+dependencies = ["skyfield>=1.55", "numpy"]
+
+[project.optional-dependencies]
+dev = ["pytest", "skyfield-data"]
+
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools]
+packages = ["hermes_calc"]
