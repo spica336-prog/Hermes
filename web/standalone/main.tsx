@@ -7,6 +7,7 @@ import EditClientPage from "../app/clients/[id]/edit/page";
 import ReportPage from "../app/clients/[id]/report/page";
 import { exportClients, importClients, loadSeries, onSeriesProgress, store } from "./local-api";
 import { RouteContext, useHashRoute } from "./shims/router";
+import { applySavedTheme, ThemeToggle } from "../components/ThemeToggle";
 
 type Claude = { use(name: string): Promise<any> };
 
@@ -70,6 +71,7 @@ function StatusBar() {
         {kind === "local" && <span className="tag bad" title="換電腦、換瀏覽器或清除瀏覽資料就看不到，請定期匯出備份">資料存在這台電腦的瀏覽器</span>}
         {kind === "cloud" && <span className="tag good" title="存在你的 Claude 帳號，只有你看得到">已同步到你的帳號</span>}
         {msg && <span className="muted">{msg}</span>}
+        <ThemeToggle />
         <button onClick={doExport}>匯出備份</button>
         <button onClick={() => fileRef.current?.click()}>匯入</button>
         <input ref={fileRef} type="file" accept=".json,application/json" hidden
@@ -106,4 +108,5 @@ function App() {
   );
 }
 
+applySavedTheme();
 createRoot(document.getElementById("root")!).render(<App />);

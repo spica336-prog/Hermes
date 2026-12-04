@@ -29,11 +29,7 @@ const result = await build({
 const js = result.outputFiles[0].text.replace(/<\/script/gi, "<\\/script");
 
 let css = readFileSync(resolve(root, "app/globals.css"), "utf8");
-// 深色模式：同時支援系統設定與 Claude 頁面的明暗切換
-const dark = /@media \(prefers-color-scheme: dark\) \{\s*:root \{([\s\S]*?)\}\s*\}/.exec(css);
-css = css.replace(dark[0],
-  `@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {${dark[1]} color-scheme: dark; } }\n` +
-  `:root[data-theme="dark"] {${dark[1]} color-scheme: dark; }`);
+// 預設深色主題，淺色由頁面右上角切換（html.theme-light），不跟隨系統或 Claude 頁面的明暗
 css += `
 body { color: var(--ink); }
 .page, .topbar { padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }

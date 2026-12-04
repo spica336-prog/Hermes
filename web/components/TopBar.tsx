@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { api } from "@/lib/api";
+import { ThemeToggle } from "@/components/ThemeToggle";
 
 export function TopBar() {
   const pathname = usePathname();
@@ -10,6 +11,8 @@ export function TopBar() {
   return (
     <header className="topbar">
       <Link href="/" className="brand">赫密斯占星工作台</Link>
+      <span className="row" style={{ gap: 8 }}>
+      <ThemeToggle />
       <button
         onClick={async () => {
           await api.logout();
@@ -18,6 +21,7 @@ export function TopBar() {
       >
         登出
       </button>
+      </span>
     </header>
   );
 }
