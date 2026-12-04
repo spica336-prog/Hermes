@@ -21,7 +21,7 @@ from hermes_calc.transits import transits as compute_transits
 from hermes_calc.chart import resolve_timezone
 
 from .auth import COOKIE_NAME, MAX_AGE, check_password, make_token, require_login
-from .db import Client, Report, get_session, init_db
+from .db import Client, Report, Setting, get_session, init_db
 
 app = FastAPI(title="Hermes API")
 
@@ -186,6 +186,28 @@ def save_report(client_id: int, body: dict, db: Session = Depends(get_session)):
         r.data = text
     else:
         db.add(Report(client_id=client_id, data=text))
+    db.commit()
+    return body
+
+
+# ── 解讀條目的修改 ──────────────────────────────────────
+
+@app.get("/api/rules", dependencies=[Depends(require_login)])
+def get_rule_edits(db: Session = Depends(get_session)):
+    s = db.get(Setting, "rule_edits")
+    return json.loads(s.data) if s else {}
+
+
+@app.put("/api/rules", dependencies=[Depends(require_login)])
+def save_rule_edits(body: dict, db: Session = Depends(get_session)):
+    text = json.dumps(body, ensure_ascii=False)
+    if len(text) > 5_000_000:
+        raise HTTPException(status_code=413, detail="資料太大")
+    s = db.get(Setting, "rule_edits")
+    if s:
+        s.data = text
+    else:
+        db.add(Setting(key="rule_edits", data=text))
     db.commit()
     return body
 

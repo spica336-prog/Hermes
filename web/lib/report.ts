@@ -4,7 +4,7 @@
 import type { Analysis, Period } from "./api";
 import { conditionRules, fill, rule, rulerModifier } from "./interpretations";
 import { CLASSICAL, LOTS, PLANETS, SIGN_RULERS, SIGNS, TOPICS } from "./labels";
-import { eventText, eventTitle, majorEvents, monthTheme } from "./transit-text";
+import { eventRuleId, eventText, eventTitle, majorEvents, monthTheme } from "./transit-text";
 
 export type Mode = "pro" | "client";
 export type Block = { title?: string; paras: string[] };
@@ -29,6 +29,7 @@ export type ReportState = {
   overrides: Record<string, string>;
   closing: string;
   astrologer: string;
+  reviewedOnly?: boolean; // 只用已審條目
 };
 
 export type ReportVersion = { saved_at: string; label: string; state: ReportState };
@@ -46,9 +47,13 @@ export function defaultReport(on: string): ReportDoc {
   };
 }
 
+// buildChapter 時設定：只用已審條目
+let reviewedOnly = false;
+const usable = (status: string) => !reviewedOnly || status === "reviewed";
+
 const pick = (id: string, mode: Mode, planet?: string) => {
   const r = rule(id);
-  if (!r) return null;
+  if (!r || !usable(r.status)) return null;
   const t = mode === "pro" ? r.pro : r.client;
   return planet ? fill(t, planet) : t;
 };
@@ -56,7 +61,7 @@ const keep = (xs: (string | null | undefined | false)[]) => xs.filter((x): x is 
 const score = (n: number | null | undefined) => (n == null ? "" : `（${n > 0 ? "+" : ""}${n} 分）`);
 
 function planetParas(chart: Analysis, p: string, mode: Mode, onlyConditions?: (s: number) => boolean) {
-  const conds = conditionRules(p, chart.dignities[p]).filter((r) => !onlyConditions || onlyConditions(r.strength));
+  const conds = conditionRules(p, chart.dignities[p]).filter((r) => usable(r.status) && (!onlyConditions || onlyConditions(r.strength)));
   return keep([
     pick(`planet.${p}.house.${chart.points[p].house}`, mode, p),
     ...conds.map((r) => fill(mode === "pro" ? r.pro : r.client, p)),
@@ -232,13 +237,14 @@ function year(chart: Analysis, mode: Mode): Block[] {
     const evs = majorEvents(chart);
     blocks.push({
       title: "未來 12 個月的重點行運",
-      paras: evs.length ? evs.map((e) => `${e.date}　${eventTitle(e)}。${eventText(e, mode)}`) : ["這段期間沒有特別重要的行運。"],
+      paras: evs.length ? evs.map((e) => `${e.date}　${eventTitle(e)}。${usable(rule(eventRuleId(e))?.status ?? "draft") ? eventText(e, mode) : ""}`) : ["這段期間沒有特別重要的行運。"],
     });
   }
   return blocks;
 }
 
-export function buildChapter(key: string, chart: Analysis, state: ReportState): Block[] {
+function chapterBlocks(key: string, chart: Analysis, state: ReportState): Block[] {
+  reviewedOnly = !!state.reviewedOnly;
   switch (key) {
     case "foundation": return foundation(chart, state.mode);
     case "gifts": return gifts(chart, state.mode);
@@ -249,6 +255,11 @@ export function buildChapter(key: string, chart: Analysis, state: ReportState): 
     case "closing": return state.closing.trim() ? parseText(state.closing) : [];
     default: return [];
   }
+}
+
+export function buildChapter(key: string, chart: Analysis, state: ReportState): Block[] {
+  // 只用已審條目時，段落全被拿掉的小節不顯示
+  return chapterBlocks(key, chart, state).filter((b) => b.paras.length > 0);
 }
 
 // ── 純文字 ⇄ 段落：小標題以「## 」開頭，段落以空行分隔 ──

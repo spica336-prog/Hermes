@@ -210,3 +210,17 @@ tr.now td { background: var(--accent-soft); }
 .transit-text { margin: 0 4px 10px calc(3.2em + 12px); line-height: 1.7; font-size: 14px; }
 @media (max-width: 600px) { .transit-text { margin-left: 4px; } }
 @media (max-width: 600px) { .hide-narrow { display: none; } }
+
+.rule-filters { display: grid; grid-template-columns: 1fr auto; gap: 10px; align-items: center; }
+@media (max-width: 720px) { .rule-filters { grid-template-columns: 1fr; } }
+.rule-list { display: grid; gap: 8px; }
+.rule-card { border: 1px solid var(--line); border-radius: 8px; background: var(--surface); }
+.rule-card.open { border-color: var(--accent); }
+.rule-head { display: flex; align-items: baseline; gap: 6px; width: 100%; text-align: left; background: none; border: 0; padding: 10px 12px 4px; color: var(--ink); cursor: pointer; flex-wrap: wrap; }
+.rule-cond { font-weight: 600; flex: 1; min-width: 10em; }
+.rule-id { font-family: ui-monospace, monospace; font-size: 11px; }
+.rule-preview { margin: 0 12px 10px; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.rule-body { padding: 4px 12px 12px; }
+.rule-body textarea { line-height: 1.7; resize: vertical; }
+.progress { display: inline-block; vertical-align: middle; width: 120px; height: 6px; border-radius: 3px; background: var(--line); margin-left: 8px; overflow: hidden; }
+.progress i { display: block; height: 100%; background: var(--good); }

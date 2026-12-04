@@ -7,6 +7,8 @@ import { ChartWheel, type WheelStyle } from "@/components/ChartWheel";
 import { DignityTab, LotsTab, OverviewTab, ProfectionTab, ReleasingTab } from "@/components/WorkbenchTabs";
 import { api, type Analysis, type Client } from "@/lib/api";
 import { TOPICS } from "@/lib/labels";
+import { RULES } from "@/lib/interpretations";
+import { reviewedCount } from "@/lib/rule-edits";
 import {
   blocksToText, buildChapter, CHAPTERS, defaultReport, parseText,
   type Block, type ReportDoc, type ReportState,
@@ -18,8 +20,8 @@ function today() {
 }
 
 const NUM = ["一", "二", "三", "四", "五", "六", "七", "八", "九", "十"];
-const stateOf = ({ on, mode, chapters, topics, overrides, closing, astrologer }: ReportDoc): ReportState =>
-  ({ on, mode, chapters, topics, overrides, closing, astrologer });
+const stateOf = ({ on, mode, chapters, topics, overrides, closing, astrologer, reviewedOnly }: ReportDoc): ReportState =>
+  ({ on, mode, chapters, topics, overrides, closing, astrologer, reviewedOnly });
 const hhmm = (iso?: string) => (iso ? new Date(iso).toLocaleString("zh-TW", { month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit" }) : "");
 
 function Blocks({ blocks }: { blocks: Block[] }) {
@@ -200,8 +202,13 @@ export function Report({ id }: { id: string }) {
               )}
             </div>
           </div>
+          <label className="check" style={{ marginBottom: 6 }}>
+            <input type="checkbox" checked={!!doc.reviewedOnly} onChange={(e) => update({ reviewedOnly: e.target.checked })} />
+            <span>只用已審的條目</span>
+            <span className="muted small">條目庫已審 {reviewedCount()} / {RULES.length} 條；勾選後，還是草稿的段落不會出現在報告裡</span>
+          </label>
           <p className="muted small" style={{ marginBottom: 0 }}>
-            報告用到的解讀條目目前都是 Claude 起草的草稿，交給客戶前請先讀過；不合適的段落可以按每章的「編修」直接改寫，改寫會自動存在這位客戶的資料裡。
+            條目可以到 <Link href="/rules">條目庫</Link> 審閱修改；這份報告裡不合適的段落也可以按每章的「編修」直接改寫，改寫只影響這位客戶，會自動存檔。
           </p>
         </div>
       )}

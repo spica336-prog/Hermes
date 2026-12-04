@@ -73,3 +73,11 @@ def test_report_roundtrip(client):
     assert client.get(f"/api/clients/{cid}/report").json()["overrides"]["gifts"].startswith("## 改寫")
     client.delete(f"/api/clients/{cid}")
     assert client.get(f"/api/clients/{cid}/report").status_code == 404
+
+
+def test_rule_edits(client):
+    login(client)
+    assert client.get("/api/rules").json() == {}
+    edits = {"asc.sign.0": {"client": "改寫", "status": "reviewed", "updated_at": "2026-12-04T12:00:00Z"}}
+    assert client.put("/api/rules", json=edits).json() == edits
+    assert client.get("/api/rules").json()["asc.sign.0"]["status"] == "reviewed"

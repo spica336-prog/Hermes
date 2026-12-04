@@ -3,6 +3,7 @@ import { createContext, useContext, useEffect, useState } from "react";
 /** "/" → "#"、"/clients/new" → "#new"、"/clients/5" → "#client-5"、"/clients/5/edit" → "#edit-5" */
 export function toHash(path: string) {
   if (path === "/new" || path === "/clients/new") return "#new";
+  if (path === "/rules") return "#rules";
   const report = /^\/clients\/([\w-]+)\/report$/.exec(path);
   if (report) return `#report-${report[1]}`;
   const edit = /^\/clients\/([\w-]+)\/edit$/.exec(path);
@@ -12,11 +13,12 @@ export function toHash(path: string) {
   return "#";
 }
 
-export type Route = { name: "list" | "new" | "client" | "edit" | "report"; id?: string };
+export type Route = { name: "list" | "new" | "client" | "edit" | "report" | "rules"; id?: string };
 
 export function parseHash(hash: string): Route {
   const h = hash.replace(/^#/, "");
   if (h === "new") return { name: "new" };
+  if (h === "rules") return { name: "rules" };
   let m = /^client-([\w-]+)$/.exec(h);
   if (m) return { name: "client", id: m[1] };
   m = /^report-([\w-]+)$/.exec(h);

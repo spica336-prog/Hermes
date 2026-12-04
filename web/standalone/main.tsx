@@ -5,6 +5,8 @@ import NewClientPage from "../app/clients/new/page";
 import WorkbenchPage from "../app/clients/[id]/page";
 import EditClientPage from "../app/clients/[id]/edit/page";
 import ReportPage from "../app/clients/[id]/report/page";
+import { RulesPage } from "../components/RulesPage";
+import { RuleEditsGate } from "../components/RuleEditsGate";
 import { exportClients, importClients, loadSeries, onSeriesProgress, store } from "./local-api";
 import { RouteContext, useHashRoute } from "./shims/router";
 import { applySavedTheme, ThemeToggle } from "../components/ThemeToggle";
@@ -64,7 +66,10 @@ function StatusBar() {
   const pct = p.total ? Math.round((p.loaded / p.total) * 100) : 0;
   return (
     <header className="topbar">
-      <a href="#" className="brand">赫密斯占星工作台</a>
+      <span className="row" style={{ gap: 14 }}>
+        <a href="#" className="brand">赫密斯占星工作台</a>
+        <a href="#rules" className="small">條目庫</a>
+      </span>
       <div className="row small" style={{ gap: 8 }}>
         {p.error ? <span className="error">{p.error}</span>
           : !p.done && <span className="muted">星曆資料載入中 {pct}%</span>}
@@ -95,11 +100,14 @@ function App() {
     <RouteContext.Provider value={route}>
       <StatusBar />
       <main className="page" key={key}>
+        <RuleEditsGate>
         {route.name === "list" && <ClientListPage />}
+        {route.name === "rules" && <RulesPage />}
         {route.name === "new" && <NewClientPage />}
         {route.name === "client" && <WorkbenchPage />}
         {route.name === "edit" && <EditClientPage />}
         {route.name === "report" && <ReportPage />}
+        </RuleEditsGate>
       </main>
       <footer className="page muted small no-print" style={{ paddingTop: 0 }}>
         計算：JPL DE440s 星曆（1850–2149 年），整宮制，回歸黃道。城市資料：GeoNames（CC BY 4.0）。

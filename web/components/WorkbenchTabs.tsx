@@ -434,7 +434,7 @@ export function LotReading({ chart, mode }: { chart: Analysis; mode: "pro" | "cl
           <div key={k} className="reading">
             <div className="row" style={{ gap: 8 }}>
               <strong>{LOTS[k]}・第 {lot.house} 宮・{SIGNS[lot.sign]}</strong>
-              {rule.status === "draft" && <span className="tag draft" title="Claude 起草，尚待占星師審閱">草稿</span>}
+              <span className={`tag ${rule.status === "reviewed" ? "good" : "draft"}`}>{rule.status === "reviewed" ? "已審" : "草稿"}</span>
               {rule.tags.slice(1).map((t) => <span key={t} className="tag">{t}</span>)}
             </div>
             <p>{mode === "pro" ? rule.pro : rule.client}</p>
@@ -458,8 +458,13 @@ export function ReadingMode({ mode, setMode }: { mode: "pro" | "client"; setMode
 
 // ── 解讀分頁：行星、赫密斯點、時運 ─────────────────────────
 
-function Draft({ status }: { status: string }) {
-  return status === "draft" ? <span className="tag draft" title="Claude 起草，尚待占星師審閱">草稿</span> : null;
+/** 這張卡用到的條目只要有一條還是草稿，就標「草稿」 */
+function Draft({ ids }: { ids: string[] }) {
+  const rs = ids.map((id) => rule(id)).filter(Boolean);
+  if (!rs.length) return null;
+  return rs.some((r) => r!.status !== "reviewed")
+    ? <span className="tag draft" title="含 Claude 起草、尚待審閱的條目">草稿</span>
+    : <span className="tag good" title="這張卡用到的條目都已審閱">已審</span>;
 }
 
 function RuleText({ id, mode, planet }: { id: string; mode: "pro" | "client"; planet?: string }) {
@@ -488,7 +493,7 @@ export function ReadingsTab({ chart, topic, readingMode }: { chart: Analysis; to
     <>
       <div className="row" style={{ marginBottom: 10 }}>
         <p className="muted small" style={{ margin: 0 }}>
-          所有條目目前都是 Claude 起草的草稿，待你審閱修改。{t && `目前只列出與「${t.label}」相關的行星。`}
+          條目是 Claude 起草的，可在「條目庫」審閱修改。{t && `目前只列出與「${t.label}」相關的行星。`}
         </p>
         <span className="spacer" />
         {!readingMode && <ReadingMode mode={mode} setMode={setMode} />}
@@ -501,7 +506,7 @@ export function ReadingsTab({ chart, topic, readingMode }: { chart: Analysis; to
             <div className="reading">
               <div className="row" style={{ gap: 8 }}>
                 <strong>{chart.is_day ? "日生盤" : "夜生盤"}・上升{SIGNS[chart.ascendant.sign]}・命主星{PLANETS[SIGN_RULERS[chart.ascendant.sign]]}</strong>
-                <Draft status="draft" />
+                <Draft ids={[`sect.${chart.is_day ? "day" : "night"}`, `asc.sign.${chart.ascendant.sign}`]} />
               </div>
               <RuleText id={`sect.${chart.is_day ? "day" : "night"}`} mode={mode} />
               <RuleText id={`asc.sign.${chart.ascendant.sign}`} mode={mode} />
@@ -521,7 +526,7 @@ export function ReadingsTab({ chart, topic, readingMode }: { chart: Analysis; to
               <div className="row" style={{ gap: 8 }}>
                 <strong>{PLANET_GLYPHS[p]} {PLANETS[p]}・第 {pt.house} 宮・{SIGNS[pt.sign]}</strong>
                 <Score value={d.total_score} />
-                <Draft status="draft" />
+                <Draft ids={[`planet.${p}.house.${pt.house}`, ...conds.map((r) => r.id)]} />
               </div>
               <RuleText id={`planet.${p}.house.${pt.house}`} mode={mode} />
               {conds.length > 0 && (
@@ -543,7 +548,7 @@ export function ReadingsTab({ chart, topic, readingMode }: { chart: Analysis; to
         <div className="reading">
           <div className="row" style={{ gap: 8 }}>
             <strong>幸運點與精神點：{RELATIONS[chart.lots.fortune_spirit_relation] ?? "不合意"}</strong>
-            <Draft status="draft" />
+            <Draft ids={[`fortune_spirit.${chart.lots.fortune_spirit_relation}`]} />
           </div>
           <RuleText id={`fortune_spirit.${chart.lots.fortune_spirit_relation}`} mode={mode} />
         </div>
@@ -554,7 +559,7 @@ export function ReadingsTab({ chart, topic, readingMode }: { chart: Analysis; to
               <div className="row" style={{ gap: 8 }}>
                 <strong>{LOTS[k]}・第 {lot.house} 宮・{SIGNS[lot.sign]}</strong>
                 <span className="muted small">{LOT_THEMES[k]}</span>
-                <Draft status="draft" />
+                <Draft ids={[`${k}.house.${lot.house}`]} />
               </div>
               <RuleText id={`${k}.house.${lot.house}`} mode={mode} />
             </div>
@@ -567,7 +572,7 @@ export function ReadingsTab({ chart, topic, readingMode }: { chart: Analysis; to
         <div className="reading">
           <div className="row" style={{ gap: 8 }}>
             <strong>{pf.age} 歲・小限第 {pf.house} 宮・年主星{PLANETS[pf.lord_of_year]}</strong>
-            <Draft status="draft" />
+            <Draft ids={[`profection.house.${pf.house}`, `profection.lord.${pf.lord_of_year}`, `profection.lord.house.${pf.lord_house}`]} />
           </div>
           <RuleText id={`profection.house.${pf.house}`} mode={mode} />
           <RuleText id={`profection.lord.${pf.lord_of_year}`} mode={mode} />
@@ -577,7 +582,7 @@ export function ReadingsTab({ chart, topic, readingMode }: { chart: Analysis; to
           <div key={lot} className="reading">
             <div className="row" style={{ gap: 8 }}>
               <strong>從{LOTS[lot]}釋放・第 1 層{SIGNS[c.level1.sign]}・第 2 層{SIGNS[c.level2.sign]}</strong>
-              <Draft status="draft" />
+              <Draft ids={[`releasing.${lot}`, `releasing.${zrKey(c.level1)}`, `releasing.${zrKey(c.level2)}`]} />
             </div>
             <RuleText id={`releasing.${lot}`} mode={mode} />
             <p><span className="tag">第 1 層</span>{(mode === "pro" ? rule(`releasing.${zrKey(c.level1)}`)?.pro : rule(`releasing.${zrKey(c.level1)}`)?.client)}</p>

@@ -10,7 +10,10 @@ export function TopBar() {
   if (pathname === "/login") return null;
   return (
     <header className="topbar">
-      <Link href="/" className="brand">赫密斯占星工作台</Link>
+      <span className="row" style={{ gap: 14 }}>
+        <Link href="/" className="brand">赫密斯占星工作台</Link>
+        <Link href="/rules" className="small">條目庫</Link>
+      </span>
       <span className="row" style={{ gap: 8 }}>
       <ThemeToggle />
       <button

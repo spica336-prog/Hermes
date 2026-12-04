@@ -1,6 +1,7 @@
 // 獨立網頁版的 api：在瀏覽器內計算星盤，客戶資料存在 Claude 的私人資料庫（或本機瀏覽器）。
 // 匯出的名稱與型別和 lib/api.ts 相同，打包時以它取代 "@/lib/api"。
-import type { Analysis, Client, ClientIn, ReportDoc } from "../lib/api";
+import type { Analysis, Client, ClientIn, ReportDoc, RuleEdits } from "../lib/api";
+import { mergeRuleEdits } from "../lib/rule-edits";
 import { analysis, Series } from "../lib/engine";
 import { computeChart, signOf } from "../lib/engine/chart";
 import { isValidZone, parseLocal } from "../lib/engine/time";
@@ -89,9 +90,14 @@ interface Store {
   all(): Promise<ClientRecord[]>;
   put(r: ClientRecord): Promise<void>;
   remove(id: number): Promise<void>;
+  getRules(): Promise<RuleEdits>;
+  putRules(e: RuleEdits): Promise<void>;
 }
 
 const LOCAL_KEY = "hermes.clients";
+const RULES_KEY = "hermes.rules";
+// 條目修改在雲端資料庫裡和客戶放在同一個集合，以這個文件存放
+const RULES_DOC = "meta-rules";
 
 function localStore(): Store {
   const read = (): ClientRecord[] => {
@@ -113,6 +119,20 @@ function localStore(): Store {
     all: async () => read(),
     put: async (r) => write([...read().filter((x) => x.id !== r.id), r]),
     remove: async (id) => write(read().filter((x) => x.id !== id)),
+    getRules: async () => {
+      try {
+        return JSON.parse(localStorage.getItem(RULES_KEY) ?? "{}");
+      } catch {
+        return {};
+      }
+    },
+    putRules: async (e) => {
+      try {
+        localStorage.setItem(RULES_KEY, JSON.stringify(e));
+      } catch {
+        throw new ApiError(500, "這個瀏覽器無法儲存資料（可能是無痕模式）");
+      }
+    },
   };
 }
 
@@ -131,9 +151,15 @@ async function cloudStore(): Promise<Store | null> {
     Promise.race([p, new Promise<T>((_, rej) => setTimeout(() => rej(new ApiError(503, "資料庫沒有回應，請重新整理")), 10000))]);
   return {
     kind: "cloud",
-    all: async () => (await withTimeout(coll.get() as Promise<any>)).docs.map((d: any) => d.data() as ClientRecord),
+    all: async () => (await withTimeout(coll.get() as Promise<any>)).docs.map((d: any) => d.data()).filter((r: any) => r && r.kind !== "meta") as ClientRecord[],
     put: (r) => withTimeout(coll.doc(String(r.id)).set(r as unknown as Record<string, unknown>)),
     remove: (id) => withTimeout(coll.doc(String(id)).delete()),
+    getRules: async () => {
+      const docs = (await withTimeout(coll.get() as Promise<any>)).docs.map((d: any) => d.data());
+      const d = docs.find((r: any) => r?.kind === "meta" && r?.key === "rules");
+      return d?.edits ? JSON.parse(d.edits) : {};
+    },
+    putRules: (e) => withTimeout(coll.doc(RULES_DOC).set({ kind: "meta", key: "rules", edits: JSON.stringify(e) })),
   };
 }
 
@@ -193,7 +219,8 @@ function wrap<T>(fn: () => T): T {
 
 export async function exportClients() {
   const rows = await (await store()).all();
-  return JSON.stringify({ app: "hermes", version: 1, exported_at: new Date().toISOString(), clients: rows }, null, 2);
+  const rule_edits = await (await store()).getRules();
+  return JSON.stringify({ app: "hermes", version: 1, exported_at: new Date().toISOString(), clients: rows, rule_edits }, null, 2);
 }
 
 export async function importClients(text: string) {
@@ -201,6 +228,9 @@ export async function importClients(text: string) {
   const rows: ClientRecord[] = Array.isArray(data) ? data : data.clients;
   if (!Array.isArray(rows)) throw new ApiError(422, "檔案裡沒有客戶資料");
   const s = await store();
+  if (data.rule_edits && typeof data.rule_edits === "object") {
+    await s.putRules(mergeRuleEdits(await s.getRules(), data.rule_edits));
+  }
   const existing = new Set((await s.all()).map((r) => r.id));
   let added = 0;
   for (const r of rows) {
@@ -262,6 +292,11 @@ export const api = {
     const saved = { ...doc, updated_at: new Date().toISOString() };
     await (await store()).put({ ...old, report: JSON.parse(JSON.stringify(saved)) });
     return saved;
+  },
+  ruleEdits: async (): Promise<RuleEdits> => (await store()).getRules(),
+  saveRuleEdits: async (e: RuleEdits): Promise<RuleEdits> => {
+    await (await store()).putRules(e);
+    return e;
   },
   timezones: async () => {
     const intl = Intl as unknown as { supportedValuesOf?: (k: string) => string[] };

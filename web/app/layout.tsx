@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import "./globals.css";
 import { TopBar } from "@/components/TopBar";
+import { RuleEditsGate } from "@/components/RuleEditsGate";
 
 export const metadata: Metadata = {
   title: "赫密斯占星工作台",
@@ -12,7 +13,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
     <html lang="zh-Hant">
       <body>
         <TopBar />
-        <main className="page">{children}</main>
+        <main className="page"><RuleEditsGate>{children}</RuleEditsGate></main>
       </body>
     </html>
   );
