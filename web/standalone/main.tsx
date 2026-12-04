@@ -4,6 +4,7 @@ import ClientListPage from "../app/page";
 import NewClientPage from "../app/clients/new/page";
 import WorkbenchPage from "../app/clients/[id]/page";
 import EditClientPage from "../app/clients/[id]/edit/page";
+import ReportPage from "../app/clients/[id]/report/page";
 import { exportClients, importClients, loadSeries, onSeriesProgress, store } from "./local-api";
 import { RouteContext, useHashRoute } from "./shims/router";
 
@@ -96,9 +97,10 @@ function App() {
         {route.name === "new" && <NewClientPage />}
         {route.name === "client" && <WorkbenchPage />}
         {route.name === "edit" && <EditClientPage />}
+        {route.name === "report" && <ReportPage />}
       </main>
-      <footer className="page muted small" style={{ paddingTop: 0 }}>
-        計算：JPL DE440s 星曆（1850–2149 年），整宮制，回歸黃道。客戶資料不會上傳到任何伺服器以外的地方。
+      <footer className="page muted small no-print" style={{ paddingTop: 0 }}>
+        計算：JPL DE440s 星曆（1850–2149 年），整宮制，回歸黃道。城市資料：GeoNames（CC BY 4.0）。
       </footer>
     </RouteContext.Provider>
   );

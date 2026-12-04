@@ -145,6 +145,10 @@ export function store(): Promise<Store> {
 
 // ── 驗證（同後端 BirthData） ───────────────────────────────
 
+export function normalizeTags(tags: string) {
+  return [...new Set(tags.split(/[,，、\s]+/).map((t) => t.trim()).filter(Boolean))].join(", ");
+}
+
 function validate(body: ClientIn): ClientIn {
   const errors: string[] = [];
   if (!body.name?.trim()) errors.push("請填姓名");
@@ -162,7 +166,7 @@ function validate(body: ClientIn): ClientIn {
   if (errors.length) throw new ApiError(422, errors.join("；"));
   return {
     name: body.name.trim(), birth_local: body.birth_local, tz, latitude: Number(body.latitude), longitude: Number(body.longitude),
-    place: body.place ?? "", time_source: body.time_source ?? "", notes: body.notes ?? "",
+    place: body.place ?? "", time_source: body.time_source ?? "", notes: body.notes ?? "", tags: normalizeTags(body.tags ?? ""),
   };
 }
 
@@ -218,7 +222,7 @@ export const api = {
   logout: async () => ({ ok: true }),
   clients: async (q = ""): Promise<Client[]> => {
     const rows = (await (await store()).all()).sort((a, b) => b.updated_at.localeCompare(a.updated_at));
-    const hit = q ? rows.filter((c) => [c.name, c.place, c.notes].some((f) => f?.includes(q))) : rows;
+    const hit = q ? rows.filter((c) => [c.name, c.place, c.notes, c.tags ?? ""].some((f) => f?.includes(q))) : rows;
     const series = await loadSeries().catch(() => null);
     return hit.map((c) => {
       const out: Client = toClient(c);

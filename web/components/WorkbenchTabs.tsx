@@ -3,9 +3,10 @@
 import { useState } from "react";
 import type { Analysis, Pair, Period, Releasing } from "@/lib/api";
 import {
-  ALL_PLANETS, ASPECTS, CLASSICAL, HOUSE_TOPICS, LOTS, LOT_THEMES, PLANETS, PLANET_GLYPHS, RELATIONS,
+  ALL_PLANETS, ASPECTS, OVERCOMING, CLASSICAL, HOUSE_TOPICS, LOTS, LOT_THEMES, PLANETS, PLANET_GLYPHS, RELATIONS,
   SIGNS, SIGN_RULERS, TOPICS, formatPos, scoreLabel,
 } from "@/lib/labels";
+import { RULES, rulerModifier } from "@/lib/interpretations";
 
 // ── 共用 ──────────────────────────────────────────────────
 
@@ -160,8 +161,8 @@ export function RelationsTab({ chart }: { chart: Analysis }) {
   for (const p of CLASSICAL) {
     const info = chart.relations.planets[p];
     if (!info) continue;
-    if (info.overcome_by?.length) notes.push(`${PLANETS[p]}被${info.overcome_by.map((o) => PLANETS[o]).join("、")}主宰（overcoming）`);
-    if (info.enclosure) notes.push(`${PLANETS[p]}被凶星圍攻（enclosure）`);
+    if (info.overcome_by?.length) notes.push(`${PLANETS[p]}被${info.overcome_by.map((o) => PLANETS[o]).join("、")}主宰`);
+    if (info.enclosure) notes.push(`${PLANETS[p]}被火星與土星圍攻`);
   }
   const selPair = sel ? pairOf(chart, sel[0], sel[1]) : undefined;
   return (
@@ -216,7 +217,7 @@ export function RelationsTab({ chart }: { chart: Analysis }) {
             })}
             {Object.entries(selPair.overcoming ?? {}).filter(([, v]) => v).map(([k, v]) => {
               const [x, , y] = k.split("_");
-              return <li key={k}>{PLANETS[x]}主宰{PLANETS[y]}（{v === "square" ? "優勢四分" : v === "sextile" ? "優勢六分" : v}）</li>;
+              return <li key={k}>{PLANETS[x]}主宰{PLANETS[y]}（{OVERCOMING[v as string] ?? v}）</li>;
             })}
             {!Object.values(selPair.reception ?? {}).some(Boolean) && !Object.values(selPair.overcoming ?? {}).some(Boolean) && (
               <li className="muted">沒有接納或主宰</li>
@@ -234,9 +235,15 @@ export function RelationsTab({ chart }: { chart: Analysis }) {
   );
 }
 
+function formulaZh(f: string) {
+  return f.replace(/[a-z]+/g, (w) => PLANETS[w] ?? LOTS[w] ?? w).replace("ASC", "上升");
+}
+
 // ── 赫密斯點 ──────────────────────────────────────────────
 
-export function LotsTab({ chart, highlight }: { chart: Analysis; highlight: string[] }) {
+export function LotsTab({ chart, highlight, readingMode }: { chart: Analysis; highlight: string[]; readingMode?: "pro" | "client" }) {
+  const [own, setMode] = useState<"pro" | "client">("pro");
+  const mode = readingMode ?? own;
   return (
     <>
       <p className="muted small">
@@ -250,7 +257,7 @@ export function LotsTab({ chart, highlight }: { chart: Analysis; highlight: stri
             const lot = chart.lots[k];
             return (
               <tr key={k} className={highlight.includes(k) ? "highlight" : ""}>
-                <td><strong>{LOTS[k]}</strong><div className="muted small">{LOT_THEMES[k]}</div><div className="muted small">{lot.formula}</div></td>
+                <td><strong>{LOTS[k]}</strong><div className="muted small">{LOT_THEMES[k]}</div><div className="muted small">{formulaZh(lot.formula)}</div></td>
                 <td>{formatPos(lot.longitude)}</td>
                 <td>{lot.house}</td>
                 <td>{PLANETS[lot.ruler]}</td>
@@ -264,6 +271,12 @@ export function LotsTab({ chart, highlight }: { chart: Analysis; highlight: stri
           })}
         </tbody>
       </table>
+      <div className="row" style={{ margin: "20px 0 8px" }}>
+        <h3 style={{ margin: 0 }}>解讀</h3>
+        <span className="spacer" />
+        {!readingMode && <ReadingMode mode={mode} setMode={setMode} />}
+      </div>
+      <LotReading chart={chart} mode={mode} />
     </>
   );
 }
@@ -406,3 +419,39 @@ export function ReleasingTab({ chart }: { chart: Analysis }) {
   );
 }
 
+
+// ── 解讀（草稿） ──────────────────────────────────────────
+
+export function LotReading({ chart, mode }: { chart: Analysis; mode: "pro" | "client" }) {
+  return (
+    <div className="readings">
+      {(["fortune", "spirit"] as const).map((k) => {
+        const lot = chart.lots[k];
+        const rule = RULES.find((r) => r.id === `${k}.house.${lot.house}`);
+        const mod = rulerModifier(lot.ruler_witnesses, lot.ruler_total_score, LOTS[k], PLANETS[lot.ruler]);
+        if (!rule) return null;
+        return (
+          <div key={k} className="reading">
+            <div className="row" style={{ gap: 8 }}>
+              <strong>{LOTS[k]}・第 {lot.house} 宮・{SIGNS[lot.sign]}</strong>
+              {rule.status === "draft" && <span className="tag draft" title="Claude 起草，尚待占星師審閱">草稿</span>}
+              {rule.tags.slice(1).map((t) => <span key={t} className="tag">{t}</span>)}
+            </div>
+            <p>{mode === "pro" ? rule.pro : rule.client}</p>
+            <p>{mode === "pro" ? mod.pro : mod.client}</p>
+            {mode === "pro" && <p className="muted small">條目 {rule.id}・來源：{rule.source}</p>}
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
+export function ReadingMode({ mode, setMode }: { mode: "pro" | "client"; setMode: (m: "pro" | "client") => void }) {
+  return (
+    <div className="topics">
+      <button className={mode === "pro" ? "active" : ""} onClick={() => setMode("pro")}>專業版</button>
+      <button className={mode === "client" ? "active" : ""} onClick={() => setMode("client")}>客戶版</button>
+    </div>
+  );
+}

@@ -1,7 +1,8 @@
 // 中文名稱、符號與格式化。
 
 export const SIGNS = ["白羊", "金牛", "雙子", "巨蟹", "獅子", "處女", "天秤", "天蠍", "射手", "摩羯", "水瓶", "雙魚"];
-export const SIGN_GLYPHS = ["♈", "♉", "♊", "♋", "♌", "♍", "♎", "♏", "♐", "♑", "♒", "♓"];
+// 加上 U+FE0E（文字呈現），避免在 Windows、手機上變成彩色表情符號
+export const SIGN_GLYPHS = ["♈", "♉", "♊", "♋", "♌", "♍", "♎", "♏", "♐", "♑", "♒", "♓"].map((g) => g + "\uFE0E");
 export const ELEMENT = ["fire", "earth", "air", "water"] as const;
 
 export const PLANETS: Record<string, string> = {
@@ -12,6 +13,7 @@ export const PLANET_GLYPHS: Record<string, string> = {
   sun: "☉", moon: "☽", mercury: "☿", venus: "♀", mars: "♂", jupiter: "♃", saturn: "♄",
   uranus: "♅", neptune: "♆", pluto: "♇", node: "☊",
 };
+for (const k of Object.keys(PLANET_GLYPHS)) PLANET_GLYPHS[k] += "\uFE0E";
 export const CLASSICAL = ["sun", "moon", "mercury", "venus", "mars", "jupiter", "saturn"];
 export const ALL_PLANETS = [...CLASSICAL, "uranus", "neptune", "pluto"];
 
@@ -79,3 +81,8 @@ export const RELATIONS: Record<string, string> = { ...ASPECTS, same_sign: "同�
 export function elementOf(sign: number): (typeof ELEMENT)[number] {
   return ELEMENT[sign % 4];
 }
+
+// 主宰（overcoming）：位於對方往後數第 10 或第 11 個星座
+export const OVERCOMING: Record<string, string> = {
+  superior_square: "上位四分", superior_sextile: "上位六分",
+};

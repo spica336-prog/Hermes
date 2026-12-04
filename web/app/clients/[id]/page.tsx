@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useEffect, useState } from "react";
+import { ChartSummary } from "@/components/ChartSummary";
 import { ChartWheel, type WheelStyle } from "@/components/ChartWheel";
 import { DignityTab, LotsTab, OverviewTab, ProfectionTab, RelationsTab, ReleasingTab } from "@/components/WorkbenchTabs";
 import { api, type Analysis, type Client } from "@/lib/api";
@@ -71,10 +72,12 @@ export default function WorkbenchPage() {
           時運日期
           <input type="date" value={on} onChange={(e) => setOn(e.target.value)} style={{ width: 160 }} />
         </label>
+        <Link href={`/clients/${id}/report`} className="button">報告</Link>
         <Link href={`/clients/${id}/edit`} className="button">編輯資料</Link>
       </div>
 
       {error && <p className="error">{error}</p>}
+      {chart && <ChartSummary chart={chart} />}
       {chart?.warnings.map((w) => <div key={w} className="warning">⚠ {w}</div>)}
 
       {chart && (
@@ -82,8 +85,14 @@ export default function WorkbenchPage() {
           <div>
             <div className="card">
               <ChartWheel chart={chart} style={wheelStyle} highlightHouses={t?.houses} highlightLots={t?.lots} />
+              <div className="legend small">
+                <span><i style={{ background: "var(--good)" }} />三分</span>
+                <span><i style={{ background: "var(--water)" }} />六分</span>
+                <span><i style={{ background: "var(--bad)" }} />四分／對分</span>
+                <span className="muted">實線＝3° 內緊密，虛線＝較寬</span>
+              </div>
               <p className="muted small" style={{ margin: "0 0 8px" }}>
-                內圈字：⊗ 幸運點・精 精神點・愛 愛欲點・必 必然點・勇 勇氣點・勝 勝利點・報 報應點。實線為 3° 內的緊密相位。
+                內圈：⊗ 幸運點・精 精神點・愛 愛欲點・必 必然點・勇 勇氣點・勝 勝利點・報 報應點。滑鼠移到行星上可只看它的相位。
               </p>
               <div className="row small" style={{ justifyContent: "space-between" }}>
                 <span className="muted">

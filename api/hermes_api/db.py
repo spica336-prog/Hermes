@@ -37,12 +37,19 @@ class Client(Base):
     place: Mapped[str] = mapped_column(String(200), default="")
     time_source: Mapped[str] = mapped_column(String(100), default="")  # 出生時間來源，例如出生證明
     notes: Mapped[str] = mapped_column(Text, default="")
+    tags: Mapped[str] = mapped_column(String(500), default="")  # 以逗號分隔，例如「家人, 學生」
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now, onupdate=_now)
 
 
 def init_db() -> None:
     Base.metadata.create_all(engine)
+    # 舊資料庫補上新欄位
+    from sqlalchemy import inspect, text
+    cols = {c["name"] for c in inspect(engine).get_columns("clients")}
+    if "tags" not in cols:
+        with engine.begin() as conn:
+            conn.execute(text("ALTER TABLE clients ADD COLUMN tags VARCHAR(500) DEFAULT ''"))
 
 
 def get_session():

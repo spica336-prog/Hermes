@@ -12,6 +12,7 @@ export type ClientIn = BirthData & {
   place: string;
   time_source: string;
   notes: string;
+  tags?: string;
 };
 
 export type Client = ClientIn & {

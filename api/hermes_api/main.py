@@ -6,6 +6,7 @@
 from __future__ import annotations
 
 import os
+import re
 from datetime import date, datetime
 from zoneinfo import available_timezones
 
@@ -85,6 +86,13 @@ class ClientIn(BirthData):
     place: str = ""
     time_source: str = ""
     notes: str = ""
+    tags: str = ""
+
+    @field_validator("tags")
+    @classmethod
+    def _norm_tags(cls, v: str) -> str:
+        parts = [t.strip() for t in re.split(r"[,，、\s]+", v) if t.strip()]
+        return ", ".join(dict.fromkeys(parts))
 
 
 class ClientOut(ClientIn):
@@ -97,6 +105,7 @@ def _client_out(c: Client, with_signs: bool = False) -> ClientOut:
     out = ClientOut(
         id=c.id, name=c.name, birth_local=c.birth_local, tz=c.tz, latitude=c.latitude,
         longitude=c.longitude, place=c.place, time_source=c.time_source, notes=c.notes,
+        tags=c.tags or "",
     )
     if with_signs:
         try:
@@ -111,7 +120,7 @@ def _client_out(c: Client, with_signs: bool = False) -> ClientOut:
 def list_clients(q: str = "", db: Session = Depends(get_session)) -> list[ClientOut]:
     stmt = select(Client).order_by(Client.updated_at.desc())
     if q:
-        stmt = stmt.where(or_(Client.name.contains(q), Client.place.contains(q), Client.notes.contains(q)))
+        stmt = stmt.where(or_(Client.name.contains(q), Client.place.contains(q), Client.notes.contains(q), Client.tags.contains(q)))
     return [_client_out(c, with_signs=True) for c in db.scalars(stmt)]
 
 
