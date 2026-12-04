@@ -1,6 +1,6 @@
 // 獨立網頁版的 api：在瀏覽器內計算星盤，客戶資料存在 Claude 的私人資料庫（或本機瀏覽器）。
 // 匯出的名稱與型別和 lib/api.ts 相同，打包時以它取代 "@/lib/api"。
-import type { Analysis, Client, ClientIn } from "../lib/api";
+import type { Analysis, Client, ClientIn, ReportDoc } from "../lib/api";
 import { analysis, Series } from "../lib/engine";
 import { signOf } from "../lib/engine/chart";
 import { isValidZone, parseLocal } from "../lib/engine/time";
@@ -82,7 +82,7 @@ export function loadSeries(): Promise<Series> {
 
 // ── 客戶資料儲存 ─────────────────────────────────────────
 
-type ClientRecord = ClientIn & { id: number; created_at: string; updated_at: string };
+type ClientRecord = ClientIn & { id: number; created_at: string; updated_at: string; report?: ReportDoc | null };
 
 interface Store {
   kind: "cloud" | "local";
@@ -177,7 +177,7 @@ async function find(id: string | number) {
 }
 
 function toClient(r: ClientRecord): Client {
-  const { created_at, updated_at, ...rest } = r;
+  const { created_at, updated_at, report, ...rest } = r;
   return rest;
 }
 
@@ -211,7 +211,7 @@ export async function importClients(text: string) {
     const clean = validate(r);
     const id = typeof r.id === "number" && !existing.has(r.id) ? r.id : Date.now() + added;
     const now = new Date().toISOString();
-    await s.put({ ...clean, id, created_at: r.created_at ?? now, updated_at: r.updated_at ?? now });
+    await s.put({ ...clean, id, created_at: r.created_at ?? now, updated_at: r.updated_at ?? now, report: r.report ?? null });
     added += 1;
   }
   return added;
@@ -246,7 +246,7 @@ export const api = {
   },
   updateClient: async (id: string | number, body: ClientIn) => {
     const old = await find(id);
-    const r: ClientRecord = { ...validate(body), id: old.id, created_at: old.created_at, updated_at: new Date().toISOString() };
+    const r: ClientRecord = { ...validate(body), id: old.id, created_at: old.created_at, updated_at: new Date().toISOString(), report: old.report ?? null };
     await (await store()).put(r);
     return toClient(r);
   },
@@ -259,6 +259,13 @@ export const api = {
     const c = await find(id);
     const series = await loadSeries();
     return wrap(() => analysis(series, c, on) as unknown as Analysis);
+  },
+  report: async (id: string | number): Promise<ReportDoc | null> => (await find(id)).report ?? null,
+  saveReport: async (id: string | number, doc: ReportDoc): Promise<ReportDoc> => {
+    const old = await find(id);
+    const saved = { ...doc, updated_at: new Date().toISOString() };
+    await (await store()).put({ ...old, report: JSON.parse(JSON.stringify(saved)) });
+    return saved;
   },
   timezones: async () => {
     const intl = Intl as unknown as { supportedValuesOf?: (k: string) => string[] };

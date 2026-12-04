@@ -42,6 +42,16 @@ class Client(Base):
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now, onupdate=_now)
 
 
+class Report(Base):
+    """客戶報告的編修內容（章節選擇、改寫文字、占星師的話、封存版本），以 JSON 存放。"""
+
+    __tablename__ = "reports"
+
+    client_id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    data: Mapped[str] = mapped_column(Text, default="{}")
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now, onupdate=_now)
+
+
 def init_db() -> None:
     Base.metadata.create_all(engine)
     # 舊資料庫補上新欄位

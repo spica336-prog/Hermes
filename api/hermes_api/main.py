@@ -5,6 +5,7 @@
 
 from __future__ import annotations
 
+import json
 import os
 import re
 from datetime import date, datetime
@@ -19,7 +20,7 @@ from hermes_calc import compute_chart, timing
 from hermes_calc.chart import resolve_timezone
 
 from .auth import COOKIE_NAME, MAX_AGE, check_password, make_token, require_login
-from .db import Client, get_session, init_db
+from .db import Client, Report, get_session, init_db
 
 app = FastAPI(title="Hermes API")
 
@@ -156,8 +157,36 @@ def update_client(client_id: int, body: ClientIn, db: Session = Depends(get_sess
 @app.delete("/api/clients/{client_id}", dependencies=[Depends(require_login)])
 def delete_client(client_id: int, db: Session = Depends(get_session)):
     db.delete(_get(db, client_id))
+    r = db.get(Report, client_id)
+    if r:
+        db.delete(r)
     db.commit()
     return {"ok": True}
+
+
+# ── 報告 ────────────────────────────────────────────────
+
+@app.get("/api/clients/{client_id}/report", dependencies=[Depends(require_login)])
+def get_report(client_id: int, db: Session = Depends(get_session)):
+    _get(db, client_id)
+    r = db.get(Report, client_id)
+    return json.loads(r.data) if r else None
+
+
+@app.put("/api/clients/{client_id}/report", dependencies=[Depends(require_login)])
+def save_report(client_id: int, body: dict, db: Session = Depends(get_session)):
+    _get(db, client_id)
+    body = {**body, "updated_at": datetime.now().astimezone().isoformat()}
+    text = json.dumps(body, ensure_ascii=False)
+    if len(text) > 2_000_000:
+        raise HTTPException(status_code=413, detail="報告內容太大")
+    r = db.get(Report, client_id)
+    if r:
+        r.data = text
+    else:
+        db.add(Report(client_id=client_id, data=text))
+    db.commit()
+    return body
 
 
 # ── 星盤 ────────────────────────────────────────────────

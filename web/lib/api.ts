@@ -1,4 +1,7 @@
 // 與 Python 後端溝通的型別與函式。
+import type { ReportDoc } from "./report";
+
+export type { ReportDoc };
 
 export type BirthData = {
   birth_local: string;
@@ -159,4 +162,7 @@ export const api = {
   deleteClient: (id: string | number) => request<{ ok: boolean }>(`/api/clients/${id}`, { method: "DELETE" }),
   chart: (id: string | number, on: string) => request<Analysis>(`/api/clients/${id}/chart?on=${on}`),
   timezones: () => request<string[]>("/api/timezones"),
+  report: (id: string | number) => request<ReportDoc | null>(`/api/clients/${id}/report`),
+  saveReport: (id: string | number, doc: ReportDoc) =>
+    request<ReportDoc>(`/api/clients/${id}/report`, { method: "PUT", body: JSON.stringify(doc) }),
 };

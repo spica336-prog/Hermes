@@ -86,11 +86,14 @@ import { CONDITION_SOURCE, CONDITIONS } from "./readings/conditions";
 import { OTHER_LOT_SOURCE, OTHER_LOTS } from "./readings/other-lots";
 import { PLANET_HOUSE_SOURCE, PLANET_IN_HOUSE } from "./readings/planets-in-houses";
 import { LORD_IN_HOUSE, PROFECTION_HOUSE, RELEASING, TIMING_SOURCE } from "./readings/timing";
+import { ASC_SIGN, FORTUNE_SPIRIT, FOUNDATION_SOURCE, LORD_OF_YEAR, SECT } from "./readings/foundations";
 
 const PLANET_ZH: Record<string, string> = {
   sun: "太陽", moon: "月亮", mercury: "水星", venus: "金星", mars: "火星", jupiter: "木星", saturn: "土星",
 };
 const LOT_ZH: Record<string, string> = { eros: "愛欲點", necessity: "必然點", courage: "勇氣點", victory: "勝利點", nemesis: "報應點" };
+const SIGN_ZH = ["白羊", "金牛", "雙子", "巨蟹", "獅子", "處女", "天秤", "天蠍", "射手", "摩羯", "水瓶", "雙魚"];
+const REL_ZH: Record<string, string> = { conjunction: "同星座", sextile: "六分", square: "四分", trine: "三分", opposition: "對分", aversion: "不合意" };
 const houseTone = (h: number) => ([6, 8, 12].includes(h) ? -1 : [1, 10, 11].includes(h) ? 1 : 0);
 
 RULES.push(
@@ -121,6 +124,22 @@ RULES.push(
   ...Object.entries(RELEASING).map(([key, r]) => ({
     id: `releasing.${key}`, condition: `黃道釋放：${{ peak_strongest: "最強頂峰期", peak: "頂峰期", quiet: "平穩期", loosing: "解開束縛", spirit: "從精神點釋放", fortune: "從幸運點釋放" }[key]}`,
     tags: ["黃道釋放"], pro: r.pro, client: r.client, strength: key.startsWith("peak") ? 1 : 0, source: TIMING_SOURCE, status: "draft" as const,
+  })),
+  ...Object.entries(SECT).map(([key, [pro, client]]) => ({
+    id: `sect.${key}`, condition: key === "day" ? "日生盤" : "夜生盤", tags: ["生命基調"], pro, client, strength: 0,
+    source: FOUNDATION_SOURCE, status: "draft" as const,
+  })),
+  ...ASC_SIGN.map(([pro, client], i) => ({
+    id: `asc.sign.${i}`, condition: `上升${SIGN_ZH[i]}`, tags: ["生命基調", "上升"], pro, client, strength: 0,
+    source: FOUNDATION_SOURCE, status: "draft" as const,
+  })),
+  ...Object.entries(FORTUNE_SPIRIT).map(([key, [pro, client, strength]]) => ({
+    id: `fortune_spirit.${key}`, condition: `幸運點與精神點${REL_ZH[key]}`, tags: ["幸運點", "精神點"], pro, client, strength,
+    source: SRC_LOT, status: "draft" as const,
+  })),
+  ...Object.entries(LORD_OF_YEAR).map(([planet, [pro, client]]) => ({
+    id: `profection.lord.${planet}`, condition: `年主星是${PLANET_ZH[planet]}`, tags: ["小限"], pro, client, strength: 0,
+    source: TIMING_SOURCE, status: "draft" as const,
   })),
 );
 

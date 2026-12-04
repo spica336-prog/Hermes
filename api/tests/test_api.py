@@ -60,3 +60,16 @@ def test_validation(client):
     assert client.post("/api/clients", json={**SAMPLE, "birth_local": "昨天"}).status_code == 422
     r = client.post("/api/chart", json={**SAMPLE, "birth_local": "1800-01-01T12:00"})
     assert r.status_code == 422 and "星曆" in r.json()["detail"]
+
+
+def test_report_roundtrip(client):
+    login(client)
+    cid = client.post("/api/clients", json=SAMPLE).json()["id"]
+    assert client.get(f"/api/clients/{cid}/report").json() is None
+    doc = {"on": "2026-12-04", "mode": "client", "chapters": ["cover", "closing"], "topics": ["love"],
+           "overrides": {"gifts": "## 改寫\n\n內容"}, "closing": "祝福你", "astrologer": "Acon"}
+    saved = client.put(f"/api/clients/{cid}/report", json=doc).json()
+    assert saved["closing"] == "祝福你" and "updated_at" in saved
+    assert client.get(f"/api/clients/{cid}/report").json()["overrides"]["gifts"].startswith("## 改寫")
+    client.delete(f"/api/clients/{cid}")
+    assert client.get(f"/api/clients/{cid}/report").status_code == 404

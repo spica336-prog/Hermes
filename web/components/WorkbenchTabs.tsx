@@ -494,6 +494,22 @@ export function ReadingsTab({ chart, topic, readingMode }: { chart: Analysis; to
         {!readingMode && <ReadingMode mode={mode} setMode={setMode} />}
       </div>
 
+      {!t && (
+        <>
+          <h3>生命基調</h3>
+          <div className="readings">
+            <div className="reading">
+              <div className="row" style={{ gap: 8 }}>
+                <strong>{chart.is_day ? "日生盤" : "夜生盤"}・上升{SIGNS[chart.ascendant.sign]}・命主星{PLANETS[SIGN_RULERS[chart.ascendant.sign]]}</strong>
+                <Draft status="draft" />
+              </div>
+              <RuleText id={`sect.${chart.is_day ? "day" : "night"}`} mode={mode} />
+              <RuleText id={`asc.sign.${chart.ascendant.sign}`} mode={mode} />
+            </div>
+          </div>
+        </>
+      )}
+
       <h3>行星</h3>
       <div className="readings">
         {planets.map((p) => {
@@ -524,6 +540,13 @@ export function ReadingsTab({ chart, topic, readingMode }: { chart: Analysis; to
       <h3>赫密斯點</h3>
       <LotReading chart={chart} mode={mode} />
       <div className="readings" style={{ marginTop: 12 }}>
+        <div className="reading">
+          <div className="row" style={{ gap: 8 }}>
+            <strong>幸運點與精神點：{RELATIONS[chart.lots.fortune_spirit_relation] ?? "不合意"}</strong>
+            <Draft status="draft" />
+          </div>
+          <RuleText id={`fortune_spirit.${chart.lots.fortune_spirit_relation}`} mode={mode} />
+        </div>
         {["eros", "necessity", "courage", "victory", "nemesis"].filter((k) => !t || t.lots.includes(k) || t.houses.includes(chart.lots[k].house)).map((k) => {
           const lot = chart.lots[k];
           return (
@@ -547,6 +570,7 @@ export function ReadingsTab({ chart, topic, readingMode }: { chart: Analysis; to
             <Draft status="draft" />
           </div>
           <RuleText id={`profection.house.${pf.house}`} mode={mode} />
+          <RuleText id={`profection.lord.${pf.lord_of_year}`} mode={mode} />
           <RuleText id={`profection.lord.house.${pf.lord_house}`} mode={mode} />
         </div>
         {([["spirit", cur], ["fortune", curF]] as const).map(([lot, c]) => c && (
