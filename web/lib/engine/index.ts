@@ -1,6 +1,7 @@
 import { computeChart } from "./chart";
 import { Series } from "./series";
 import { profection, zodiacalReleasing } from "./timing";
+import { transits } from "./transits";
 
 export { Series };
 
@@ -16,6 +17,7 @@ export function analysis(series: Series, data: { birth_local: string; tz: string
         fortune: zodiacalReleasing(chart, "fortune", 100, on),
         spirit: zodiacalReleasing(chart, "spirit", 100, on),
       },
+      transits: transits(series, chart, on),
     },
   };
 }

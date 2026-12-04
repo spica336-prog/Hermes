@@ -17,6 +17,7 @@ from sqlalchemy import or_, select
 from sqlalchemy.orm import Session
 
 from hermes_calc import compute_chart, timing
+from hermes_calc.transits import transits as compute_transits
 from hermes_calc.chart import resolve_timezone
 
 from .auth import COOKIE_NAME, MAX_AGE, check_password, make_token, require_login
@@ -204,6 +205,7 @@ def _analysis(data: BirthData, on: date) -> dict:
             lot: timing.zodiacal_releasing(chart, lot, until_age=100, on=on)
             for lot in ("fortune", "spirit")
         },
+        "transits": compute_transits(chart, on),
     }
     return result
 

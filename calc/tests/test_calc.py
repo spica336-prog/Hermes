@@ -295,3 +295,20 @@ def test_zodiacal_releasing_current(day_chart):
     cur = zr["current"]
     assert cur["level1"]["start"] <= "2026-12-03" < cur["level1"]["end"]
     assert cur["level3"]["start"] <= "2026-12-03" <= cur["level3"]["end"]
+
+
+@needs_de440
+def test_transits_2027():
+    from datetime import date
+    from hermes_calc.transits import transits
+
+    chart = compute_chart("1990-05-15T14:30", "Asia/Taipei", 25.033, 121.5654)
+    r = transits(chart, date(2026, 12, 4))
+    eclipses = [(e["date"], e["kind"]) for e in r["events"] if e["type"] == "eclipse"]
+    assert eclipses == [("2027-02-06", "solar"), ("2027-02-21", "lunar"), ("2027-07-18", "lunar"),
+                        ("2027-08-02", "solar"), ("2027-08-17", "lunar")]
+    ingress = [(e["date"], e["planet"], e["sign"]) for e in r["events"] if e["type"] == "ingress" and e["planet"] == "jupiter"]
+    assert ingress == [("2027-07-26", "jupiter", 5)]
+    stations = [(e["planet"], e["direction"]) for e in r["events"] if e["type"] == "station" and e["planet"] == "mars"]
+    assert stations == [("mars", "retrograde"), ("mars", "direct")]
+    assert r["months"][0]["start"] == "2026-11-15" and r["months"][6]["sign"] == 7

@@ -7,7 +7,7 @@ const GROUPS: [string, string][] = [
   ["sect", "日生／夜生"], ["asc", "上升星座"], ["fortune_spirit", "幸運點與精神點的關係"],
   ["fortune", "幸運點落宮"], ["spirit", "精神點落宮"], ["planet", "七顆行星落宮"], ["condition", "行星狀態（{p} 代表行星名稱）"],
   ["eros", "愛欲點落宮"], ["necessity", "必然點落宮"], ["courage", "勇氣點落宮"], ["victory", "勝利點落宮"], ["nemesis", "報應點落宮"],
-  ["profection", "小限"], ["releasing", "黃道釋放"],
+  ["profection", "小限"], ["releasing", "黃道釋放"], ["transit", "行運"],
 ];
 
 let md = `# 解讀條目庫（草稿，共 ${RULES.length} 條）\n\n`;

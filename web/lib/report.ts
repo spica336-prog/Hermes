@@ -4,6 +4,7 @@
 import type { Analysis, Period } from "./api";
 import { conditionRules, fill, rule, rulerModifier } from "./interpretations";
 import { CLASSICAL, LOTS, PLANETS, SIGN_RULERS, SIGNS, TOPICS } from "./labels";
+import { eventText, eventTitle, majorEvents, monthTheme } from "./transit-text";
 
 export type Mode = "pro" | "client";
 export type Block = { title?: string; paras: string[] };
@@ -15,7 +16,7 @@ export const CHAPTERS: { key: string; title: string; editable: boolean; hint: st
   { key: "body_mind", title: "身與心", editable: true, hint: "幸運點與精神點" },
   { key: "topics", title: "你關心的主題", editable: true, hint: "感情、事業、財務、健康，可勾選" },
   { key: "stages", title: "人生階段", editable: true, hint: "黃道釋放的目前章節" },
-  { key: "year", title: "未來一年的重點時間", editable: true, hint: "本年小限、年主星、未來 12 個月的時期轉換" },
+  { key: "year", title: "未來一年的重點時間", editable: true, hint: "本年小限、年主星、每月重點、重點行運、黃道釋放的時期轉換" },
   { key: "closing", title: "占星師的話", editable: true, hint: "你自己寫的結語" },
   { key: "appendix", title: "附錄：星盤數據", editable: false, hint: "行星表、分數、赫密斯點、時間線" },
 ];
@@ -219,6 +220,21 @@ function year(chart: Analysis, mode: Mode): Block[] {
           (p.loosing_of_bond || p.fortune_angle ? (pick(`releasing.${zrKey(p)}`, mode) ?? "") : ""))
       : [mode === "pro" ? "未來 12 個月內第 2 層沒有轉換。" : "未來一年的節奏大致延續目前的狀態。"],
   });
+  const tr = chart.timing.transits;
+  if (tr) {
+    const md = (d: string) => `${Number(d.slice(5, 7))}/${Number(d.slice(8, 10))}`;
+    blocks.push({
+      title: "每個月的重點（月小限）",
+      paras: tr.months.map((m) => mode === "pro"
+        ? `${m.start} 起：月小限第 ${m.house} 宮${SIGNS[m.sign]}（${monthTheme(m.house)}），月主星${PLANETS[m.lord]}在本命第 ${m.lord_house} 宮。`
+        : `${md(m.start)}–${md(m.end)}：${monthTheme(m.house)}。`),
+    });
+    const evs = majorEvents(chart);
+    blocks.push({
+      title: "未來 12 個月的重點行運",
+      paras: evs.length ? evs.map((e) => `${e.date}　${eventTitle(e)}。${eventText(e, mode)}`) : ["這段期間沒有特別重要的行運。"],
+    });
+  }
   return blocks;
 }
 

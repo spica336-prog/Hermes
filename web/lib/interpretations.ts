@@ -86,6 +86,7 @@ import { CONDITION_SOURCE, CONDITIONS } from "./readings/conditions";
 import { OTHER_LOT_SOURCE, OTHER_LOTS } from "./readings/other-lots";
 import { PLANET_HOUSE_SOURCE, PLANET_IN_HOUSE } from "./readings/planets-in-houses";
 import { LORD_IN_HOUSE, PROFECTION_HOUSE, RELEASING, TIMING_SOURCE } from "./readings/timing";
+import { TARGET_THEME, TRANSIT_ASPECT, TRANSIT_ECLIPSE, TRANSIT_INGRESS, TRANSIT_SOURCE, TRANSIT_STATION } from "./readings/transits";
 import { ASC_SIGN, FORTUNE_SPIRIT, FOUNDATION_SOURCE, LORD_OF_YEAR, SECT } from "./readings/foundations";
 
 const PLANET_ZH: Record<string, string> = {
@@ -137,6 +138,28 @@ RULES.push(
     id: `fortune_spirit.${key}`, condition: `幸運點與精神點${REL_ZH[key]}`, tags: ["幸運點", "精神點"], pro, client, strength,
     source: SRC_LOT, status: "draft" as const,
   })),
+  ...Object.entries(TRANSIT_INGRESS).flatMap(([planet, rows]) =>
+    rows.map(([pro, client], i) => ({
+      id: `transit.${planet}.ingress.${i + 1}`, condition: `行運${PLANET_ZH[planet]}進入第 ${i + 1} 宮`, tags: ["行運"], pro, client,
+      strength: planet === "jupiter" ? 1 : -1, source: TRANSIT_SOURCE, status: "draft" as const,
+    })),
+  ),
+  ...Object.entries(TRANSIT_STATION).flatMap(([planet, d]) =>
+    Object.entries(d).map(([dir, [pro, client]]) => ({
+      id: `transit.${planet}.station.${dir}`, condition: `${PLANET_ZH[planet]}停滯轉${dir === "retrograde" ? "逆行" : "順行"}`, tags: ["行運"], pro, client,
+      strength: dir === "retrograde" ? -1 : 0, source: TRANSIT_SOURCE, status: "draft" as const,
+    })),
+  ),
+  ...Object.entries(TRANSIT_ASPECT).flatMap(([planet, d]) =>
+    Object.entries(d).map(([asp, [pro, client]]) => ({
+      id: `transit.${planet}.${asp}`, condition: `行運${PLANET_ZH[planet]}${REL_ZH[asp] === "同星座" ? "合相" : REL_ZH[asp]}本命點（{t} 為本命點，{m} 為它的主題）`, tags: ["行運"], pro, client,
+      strength: ["trine", "sextile"].includes(asp) || (planet === "jupiter" && asp === "conjunction") ? 1 : -1, source: TRANSIT_SOURCE, status: "draft" as const,
+    })),
+  ),
+  ...Object.entries(TRANSIT_ECLIPSE).map(([kind, [pro, client]]) => ({
+    id: `transit.eclipse.${kind}`, condition: `${kind === "solar" ? "日食" : "月食"}（{h} 為宮位，{m} 為宮位主題）`, tags: ["行運"], pro, client,
+    strength: 0, source: TRANSIT_SOURCE, status: "draft" as const,
+  })),
   ...Object.entries(LORD_OF_YEAR).map(([planet, [pro, client]]) => ({
     id: `profection.lord.${planet}`, condition: `年主星是${PLANET_ZH[planet]}`, tags: ["小限"], pro, client, strength: 0,
     source: TIMING_SOURCE, status: "draft" as const,
@@ -165,3 +188,8 @@ export function conditionRules(planet: string, d: { essential: Record<string, un
 }
 
 export const fill = (text: string, planet: string) => text.replaceAll("{p}", PLANET_ZH[planet] ?? planet);
+
+export { TARGET_THEME };
+/** 把條目中的 {t}、{m}、{h} 換成實際的本命點、主題與宮位 */
+export const fillVars = (text: string, vars: Record<string, string | number>) =>
+  text.replace(/\{(\w)\}/g, (all, k: string) => (vars[k] != null ? String(vars[k]) : all));

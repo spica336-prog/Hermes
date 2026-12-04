@@ -91,6 +91,31 @@ export type Releasing = {
   current: { level1: Period; level2: Period; level3: Period } | null;
 };
 
+export type TransitEvent = {
+  type: "ingress" | "station" | "aspect" | "eclipse";
+  utc: string;
+  date: string;
+  planet: string;
+  longitude: number;
+  sign: number;
+  house: number;
+  retrograde?: boolean;
+  direction?: "retrograde" | "direct";
+  aspect?: string;
+  target?: string;
+  kind?: "solar" | "lunar";
+  near?: string[];
+};
+
+export type Transits = {
+  from: string;
+  to: string;
+  timezone: string;
+  positions: { planet: string; longitude: number; sign: number; house: number; degree: number; retrograde: boolean }[];
+  events: TransitEvent[];
+  months: { start: string; end: string; sign: number; house: number; lord: string; lord_house: number }[];
+};
+
 export type Analysis = {
   birth_local: string;
   timezone: string;
@@ -121,6 +146,7 @@ export type Analysis = {
       planets_in_sign: string[];
     };
     releasing: { fortune: Releasing; spirit: Releasing };
+    transits?: Transits;
   };
 };
 

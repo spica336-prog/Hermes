@@ -179,3 +179,14 @@ label.check input { width: auto; margin: 0; }
 .cond-list li { line-height: 1.6; }
 .cond-list .tag { margin-right: 6px; }
 .reading h3 { margin-top: 0; }
+
+tr.now td { background: var(--accent-soft); }
+.transit-month { margin-bottom: 14px; }
+.transit-month-head { font-weight: 600; font-size: 14px; padding: 6px 0; border-bottom: 1px solid var(--line); color: var(--accent); }
+.transit-row { border-bottom: 1px solid var(--line); }
+.transit-line { display: flex; align-items: baseline; gap: 8px; width: 100%; text-align: left; background: none; border: 0; border-radius: 0; padding: 8px 4px; color: var(--ink); cursor: pointer; font-size: 14px; }
+.transit-line:hover { background: var(--wheel-alt); }
+.transit-date { font-variant-numeric: tabular-nums; min-width: 3.2em; color: var(--muted); }
+.transit-title { flex: 1; }
+.transit-text { margin: 0 4px 10px calc(3.2em + 12px); line-height: 1.7; font-size: 14px; }
+@media (max-width: 600px) { .transit-text { margin-left: 4px; } }

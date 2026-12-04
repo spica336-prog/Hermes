@@ -8,10 +8,11 @@ import { ChartWheel, type WheelStyle } from "@/components/ChartWheel";
 import { DignityTab, LotsTab, OverviewTab, ProfectionTab, ReadingsTab, RelationsTab, ReleasingTab } from "@/components/WorkbenchTabs";
 import { api, type Analysis, type Client } from "@/lib/api";
 import { TOPICS } from "@/lib/labels";
+import { TransitsTab } from "@/components/TransitsTab";
 
 const TABS = [
   ["overview", "總覽"], ["dignity", "行星狀態"], ["relations", "關係矩陣"],
-  ["lots", "赫密斯點"], ["profection", "本年時運"], ["releasing", "黃道釋放"], ["readings", "解讀"],
+  ["lots", "赫密斯點"], ["profection", "本年時運"], ["releasing", "黃道釋放"], ["transits", "行運"], ["readings", "解讀"],
 ] as const;
 type Tab = (typeof TABS)[number][0];
 
@@ -131,6 +132,7 @@ export default function WorkbenchPage() {
             {tab === "lots" && <LotsTab chart={chart} highlight={t?.lots ?? []} />}
             {tab === "profection" && <ProfectionTab chart={chart} />}
             {tab === "releasing" && <ReleasingTab chart={chart} />}
+            {tab === "transits" && <TransitsTab chart={chart} />}
             {tab === "readings" && <ReadingsTab chart={chart} topic={topic} />}
           </div>
         </div>

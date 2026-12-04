@@ -2,7 +2,7 @@
 // 匯出的名稱與型別和 lib/api.ts 相同，打包時以它取代 "@/lib/api"。
 import type { Analysis, Client, ClientIn, ReportDoc } from "../lib/api";
 import { analysis, Series } from "../lib/engine";
-import { signOf } from "../lib/engine/chart";
+import { computeChart, signOf } from "../lib/engine/chart";
 import { isValidZone, parseLocal } from "../lib/engine/time";
 
 export type * from "../lib/api";
@@ -181,10 +181,6 @@ function toClient(r: ClientRecord): Client {
   return rest;
 }
 
-function today() {
-  const d = new Date();
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
-}
 
 function wrap<T>(fn: () => T): T {
   try {
@@ -228,7 +224,7 @@ export const api = {
       const out: Client = toClient(c);
       if (series) {
         try {
-          const a = analysis(series, c, today());
+          const a = computeChart(series, c.birth_local, c.tz, c.latitude, c.longitude);
           out.sun_sign = a.points.sun.sign;
           out.asc_sign = a.ascendant.sign;
         } catch {}
