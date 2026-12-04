@@ -227,6 +227,35 @@ def save_sessions(client_id: int, body: list[dict], db: Session = Depends(get_se
     return body
 
 
+# ── 其他設定：評分配分、報告品牌 ──────────────────────────
+
+SETTING_KEYS = {"score_weights", "brand"}
+
+
+@app.get("/api/settings/{key}", dependencies=[Depends(require_login)])
+def get_setting(key: str, db: Session = Depends(get_session)):
+    if key not in SETTING_KEYS:
+        raise HTTPException(status_code=404, detail="沒有這個設定")
+    s = db.get(Setting, key)
+    return json.loads(s.data) if s else None
+
+
+@app.put("/api/settings/{key}", dependencies=[Depends(require_login)])
+def save_setting(key: str, body: dict, db: Session = Depends(get_session)):
+    if key not in SETTING_KEYS:
+        raise HTTPException(status_code=404, detail="沒有這個設定")
+    text = json.dumps(body, ensure_ascii=False)
+    if len(text) > 3_000_000:
+        raise HTTPException(status_code=413, detail="資料太大")
+    s = db.get(Setting, key)
+    if s:
+        s.data = text
+    else:
+        db.add(Setting(key=key, data=text))
+    db.commit()
+    return body
+
+
 # ── 解讀條目的修改 ──────────────────────────────────────
 
 @app.get("/api/rules", dependencies=[Depends(require_login)])

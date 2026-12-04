@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useMemo, useState } from "react";
 import { api } from "@/lib/api";
+import { ScoringPanel } from "@/components/ScoringPanel";
 import { RULES, type Rule } from "@/lib/interpretations";
 import {
   applyRuleEdits, currentRuleEdits, groupOf, isEdited, original, reviewedCount, RULE_GROUPS, rulesMarkdown, type RuleEdits,
@@ -100,6 +101,7 @@ export function RulesPage() {
   const [status, setStatus] = useState<"all" | "draft" | "reviewed" | "edited">("draft");
   const [saving, setSaving] = useState<Saving>("idle");
   const [tick, setTick] = useState(0);
+  const [view, setView] = useState<"rules" | "scoring">("rules");
 
   const rows = useMemo(() => RULES.filter((r) =>
     (group === "all" || groupOf(r.id) === group) &&
@@ -152,6 +154,11 @@ export function RulesPage() {
         </span>
         <button onClick={() => downloadText(`赫密斯解讀條目-${new Date().toISOString().slice(0, 10)}.md`, rulesMarkdown(), "text/markdown")}>匯出 Markdown</button>
       </div>
+      <div className="tabs" style={{ marginBottom: 12 }}>
+        <button className={`tab ${view === "rules" ? "active" : ""}`} onClick={() => setView("rules")}>解讀條目</button>
+        <button className={`tab ${view === "scoring" ? "active" : ""}`} onClick={() => setView("scoring")}>評分配分</button>
+      </div>
+      {view === "scoring" ? <><h1 style={{ marginBottom: 4 }}>評分配分</h1><ScoringPanel /></> : <>
       <h1 style={{ marginBottom: 4 }}>解讀條目庫</h1>
       <p className="muted" style={{ marginTop: 0 }}>
         共 {total} 條，已審 {reviewed} 條。
@@ -183,6 +190,7 @@ export function RulesPage() {
         {rows.slice(0, 200).map((r) => <RuleCard key={`${r.id}-${r.status}-${isEdited(r.id)}`} r={r} onSave={save} />)}
       </div>
       {rows.length > 200 && <p className="muted small">只顯示前 200 條，請用搜尋或分類縮小範圍。</p>}
+      </>}
     </div>
   );
 }

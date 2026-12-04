@@ -93,3 +93,11 @@ def test_sessions_and_followup(client):
     ]
     assert len(client.put(f"/api/clients/{cid}/sessions", json=notes).json()) == 2
     assert client.get("/api/clients").json()[0]["next_followup"] == "2027-03-01"
+
+
+def test_settings(client):
+    login(client)
+    assert client.get("/api/settings/score_weights").json() is None
+    assert client.put("/api/settings/score_weights", json={"domicile": 6}).json() == {"domicile": 6}
+    assert client.get("/api/settings/score_weights").json()["domicile"] == 6
+    assert client.get("/api/settings/other").status_code == 404

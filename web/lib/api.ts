@@ -1,6 +1,7 @@
 // 與 Python 後端溝通的型別與函式。
 import type { ReportDoc } from "./report";
 import type { RuleEdits } from "./rule-edits";
+import { rescore } from "./scoring";
 
 export type { ReportDoc, RuleEdits };
 
@@ -204,7 +205,9 @@ export const api = {
   updateClient: (id: string | number, body: ClientIn) =>
     request<Client>(`/api/clients/${id}`, { method: "PUT", body: JSON.stringify(body) }),
   deleteClient: (id: string | number) => request<{ ok: boolean }>(`/api/clients/${id}`, { method: "DELETE" }),
-  chart: (id: string | number, on: string) => request<Analysis>(`/api/clients/${id}/chart?on=${on}`),
+  chart: (id: string | number, on: string) => request<Analysis>(`/api/clients/${id}/chart?on=${on}`).then(rescore),
+  setting: <T,>(key: string) => request<T | null>(`/api/settings/${key}`),
+  saveSetting: <T,>(key: string, value: T) => request<T>(`/api/settings/${key}`, { method: "PUT", body: JSON.stringify(value) }),
   timezones: () => request<string[]>("/api/timezones"),
   sessions: (id: string | number) => request<SessionNote[]>(`/api/clients/${id}/sessions`),
   saveSessions: (id: string | number, list: SessionNote[]) =>

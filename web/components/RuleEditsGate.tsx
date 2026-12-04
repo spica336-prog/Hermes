@@ -3,10 +3,11 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { api } from "@/lib/api";
 import { applyRuleEdits } from "@/lib/rule-edits";
+import { setScoreWeights, type ScoreWeights } from "@/lib/scoring";
 
 export const RULES_CHANGED = "hermes:rules-changed";
 
-/** 先載入占星師對條目的修改再顯示畫面；修改或匯入後重新載入。 */
+/** 先載入占星師對條目與評分配分的修改再顯示畫面；匯入備份後重新載入。 */
 export function RuleEditsGate({ children }: { children: ReactNode }) {
   const [ready, setReady] = useState(false);
   const [version, setVersion] = useState(0);
@@ -17,9 +18,10 @@ export function RuleEditsGate({ children }: { children: ReactNode }) {
       return;
     }
     const load = () =>
-      api.ruleEdits()
-        .then((e) => applyRuleEdits(e))
-        .catch(() => {})
+      Promise.all([
+        api.ruleEdits().then((e) => applyRuleEdits(e)).catch(() => {}),
+        api.setting<ScoreWeights>("score_weights").then((w) => setScoreWeights(w)).catch(() => {}),
+      ])
         .finally(() => {
           if (!alive) return;
           setReady(true);

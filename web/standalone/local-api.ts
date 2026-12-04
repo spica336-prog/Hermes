@@ -3,6 +3,7 @@
 import type { Analysis, Client, ClientIn, ReportDoc, RuleEdits, SessionNote } from "../lib/api";
 import { nextFollowup } from "../lib/api";
 import { mergeRuleEdits } from "../lib/rule-edits";
+import { rescore } from "../lib/scoring";
 import { analysis, Series } from "../lib/engine";
 import { computeChart, signOf } from "../lib/engine/chart";
 import { isValidZone, parseLocal } from "../lib/engine/time";
@@ -93,12 +94,16 @@ interface Store {
   remove(id: number): Promise<void>;
   getRules(): Promise<RuleEdits>;
   putRules(e: RuleEdits): Promise<void>;
+  getMeta(key: string): Promise<any>;
+  putMeta(key: string, value: unknown): Promise<void>;
 }
 
 const LOCAL_KEY = "hermes.clients";
 const RULES_KEY = "hermes.rules";
 // 條目修改在雲端資料庫裡和客戶放在同一個集合，以這個文件存放
 const RULES_DOC = "meta-rules";
+// 其他設定：評分配分、報告品牌
+export const SETTING_KEYS = ["score_weights", "brand"] as const;
 
 function localStore(): Store {
   const read = (): ClientRecord[] => {
@@ -134,6 +139,20 @@ function localStore(): Store {
         throw new ApiError(500, "這個瀏覽器無法儲存資料（可能是無痕模式）");
       }
     },
+    getMeta: async (key) => {
+      try {
+        return JSON.parse(localStorage.getItem(`hermes.setting.${key}`) ?? "null");
+      } catch {
+        return null;
+      }
+    },
+    putMeta: async (key, value) => {
+      try {
+        localStorage.setItem(`hermes.setting.${key}`, JSON.stringify(value));
+      } catch {
+        throw new ApiError(500, "這個瀏覽器無法儲存資料（可能是無痕模式或圖片太大）");
+      }
+    },
   };
 }
 
@@ -161,6 +180,12 @@ async function cloudStore(): Promise<Store | null> {
       return d?.edits ? JSON.parse(d.edits) : {};
     },
     putRules: (e) => withTimeout(coll.doc(RULES_DOC).set({ kind: "meta", key: "rules", edits: JSON.stringify(e) })),
+    getMeta: async (key) => {
+      const docs = (await withTimeout(coll.get() as Promise<any>)).docs.map((d: any) => d.data());
+      const d = docs.find((r: any) => r?.kind === "meta" && r?.key === `setting.${key}`);
+      return d?.value ? JSON.parse(d.value) : null;
+    },
+    putMeta: (key, value) => withTimeout(coll.doc(`meta-setting-${key}`).set({ kind: "meta", key: `setting.${key}`, value: JSON.stringify(value) })),
   };
 }
 
@@ -220,8 +245,10 @@ function wrap<T>(fn: () => T): T {
 
 export async function exportClients() {
   const rows = await (await store()).all();
-  const rule_edits = await (await store()).getRules();
-  return JSON.stringify({ app: "hermes", version: 1, exported_at: new Date().toISOString(), clients: rows, rule_edits }, null, 2);
+  const st = await store();
+  const rule_edits = await st.getRules();
+  const settings = Object.fromEntries(await Promise.all(SETTING_KEYS.map(async (k) => [k, await st.getMeta(k)])));
+  return JSON.stringify({ app: "hermes", version: 1, exported_at: new Date().toISOString(), clients: rows, rule_edits, settings }, null, 2);
 }
 
 export async function importClients(text: string) {
@@ -231,6 +258,9 @@ export async function importClients(text: string) {
   const s = await store();
   if (data.rule_edits && typeof data.rule_edits === "object") {
     await s.putRules(mergeRuleEdits(await s.getRules(), data.rule_edits));
+  }
+  if (data.settings && typeof data.settings === "object") {
+    for (const k of SETTING_KEYS) if (data.settings[k] != null) await s.putMeta(k, data.settings[k]);
   }
   const existing = new Set((await s.all()).map((r) => r.id));
   let added = 0;
@@ -285,7 +315,7 @@ export const api = {
   chart: async (id: string | number, on: string): Promise<Analysis> => {
     const c = await find(id);
     const series = await loadSeries();
-    return wrap(() => analysis(series, c, on) as unknown as Analysis);
+    return rescore(wrap(() => analysis(series, c, on) as unknown as Analysis));
   },
   report: async (id: string | number): Promise<ReportDoc | null> => (await find(id)).report ?? null,
   saveReport: async (id: string | number, doc: ReportDoc): Promise<ReportDoc> => {
@@ -299,6 +329,11 @@ export const api = {
     const old = await find(id);
     await (await store()).put({ ...old, sessions: JSON.parse(JSON.stringify(list)) });
     return list;
+  },
+  setting: async <T,>(key: string): Promise<T | null> => (await store()).getMeta(key),
+  saveSetting: async <T,>(key: string, value: T): Promise<T> => {
+    await (await store()).putMeta(key, value);
+    return value;
   },
   ruleEdits: async (): Promise<RuleEdits> => (await store()).getRules(),
   saveRuleEdits: async (e: RuleEdits): Promise<RuleEdits> => {

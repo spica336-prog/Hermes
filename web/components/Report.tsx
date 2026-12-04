@@ -19,6 +19,30 @@ function today() {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 }
 
+type Brand = { name: string; logo: string };
+
+/** 把上傳的標誌縮到最長邊 480px，存成 PNG data URL */
+function shrinkImage(file: File): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const url = URL.createObjectURL(file);
+    const img = new Image();
+    img.onload = () => {
+      const k = Math.min(1, 480 / Math.max(img.width, img.height));
+      const c = document.createElement("canvas");
+      c.width = Math.max(1, Math.round(img.width * k));
+      c.height = Math.max(1, Math.round(img.height * k));
+      c.getContext("2d")!.drawImage(img, 0, 0, c.width, c.height);
+      URL.revokeObjectURL(url);
+      resolve(c.toDataURL("image/png"));
+    };
+    img.onerror = () => {
+      URL.revokeObjectURL(url);
+      reject(new Error("bad image"));
+    };
+    img.src = url;
+  });
+}
+
 const NUM = ["一", "二", "三", "四", "五", "六", "七", "八", "九", "十"];
 const stateOf = ({ on, mode, chapters, topics, overrides, closing, astrologer, reviewedOnly }: ReportDoc): ReportState =>
   ({ on, mode, chapters, topics, overrides, closing, astrologer, reviewedOnly });
@@ -84,6 +108,8 @@ export function Report({ id }: { id: string }) {
   const [error, setError] = useState("");
   const [saved, setSaved] = useState<"idle" | "saving" | "saved" | "error">("idle");
   const [canPrint, setCanPrint] = useState(true);
+  const [brand, setBrand] = useState<Brand>({ name: "", logo: "" });
+  const [brandMsg, setBrandMsg] = useState("");
   const [showSettings, setShowSettings] = useState(true);
   const dirty = useRef(false);
 
@@ -94,6 +120,7 @@ export function Report({ id }: { id: string }) {
     // 在 claude.ai 網頁裡無法開啟列印視窗
     setCanPrint(!(window as unknown as { claude?: unknown }).claude);
     api.client(id).then(setClient).catch((e) => setError(e.message));
+    api.setting<Brand>("brand").then((b) => b && setBrand({ name: b.name ?? "", logo: b.logo ?? "" })).catch(() => {});
     api.report(id)
       .then((d) => setDoc(d ? { ...defaultReport(today()), ...d } : defaultReport(today())))
       .catch(() => setDoc(defaultReport(today())));
@@ -118,6 +145,11 @@ export function Report({ id }: { id: string }) {
     }, 800);
     return () => clearTimeout(t);
   }, [id, doc]);
+
+  const saveBrand = (b: Brand) => {
+    setBrandMsg("儲存中…");
+    api.saveSetting("brand", b).then(() => setBrandMsg("已儲存")).catch(() => setBrandMsg("⚠ 沒有存到"));
+  };
 
   const update = (patch: Partial<ReportDoc>) => {
     dirty.current = true;
@@ -185,6 +217,35 @@ export function Report({ id }: { id: string }) {
                 <span className="label">解盤占星師（印在封面）</span>
                 <input value={doc.astrologer} onChange={(e) => update({ astrologer: e.target.value })} placeholder="例如：Acon" />
               </label>
+              <div className="label" style={{ marginTop: 12 }}>品牌（所有客戶的報告共用）</div>
+              <div className="brand-edit">
+                {brand.logo ? <img src={brand.logo} alt="品牌標誌" /> : <span className="brand-placeholder muted small">沒有標誌</span>}
+                <div style={{ flex: 1, display: "grid", gap: 6 }}>
+                  <input value={brand.name} placeholder="品牌名稱，例如：Acon 占星工作室" aria-label="品牌名稱"
+                    onChange={(e) => setBrand((b) => ({ ...b, name: e.target.value }))}
+                    onBlur={() => saveBrand(brand)} />
+                  <div className="row" style={{ gap: 6 }}>
+                    <label className="button small" style={{ margin: 0 }}>
+                      {brand.logo ? "換標誌" : "上傳標誌"}
+                      <input type="file" accept="image/*" hidden onChange={async (e) => {
+                        const f = e.target.files?.[0];
+                        e.target.value = "";
+                        if (!f) return;
+                        try {
+                          const logo = await shrinkImage(f);
+                          const next = { ...brand, logo };
+                          setBrand(next);
+                          saveBrand(next);
+                        } catch {
+                          setBrandMsg("這個圖片讀不進來，請換 PNG 或 JPG");
+                        }
+                      }} />
+                    </label>
+                    {brand.logo && <button className="small" onClick={() => { const next = { ...brand, logo: "" }; setBrand(next); saveBrand(next); }}>移除標誌</button>}
+                    <span className="muted small">{brandMsg}</span>
+                  </div>
+                </div>
+              </div>
               <div className="label" style={{ marginTop: 12 }}>版本</div>
               <div className="row">
                 <button onClick={archive} title="把目前的設定與改寫文字存成一個版本，之後可以載回">封存這一版</button>
@@ -218,7 +279,8 @@ export function Report({ id }: { id: string }) {
         <>
           {doc.chapters.includes("cover") && (
             <section className="report-cover">
-              <p className="muted small">赫密斯占星・本命盤解讀</p>
+              {brand.logo && <img className="cover-logo" src={brand.logo} alt={brand.name || "品牌標誌"} />}
+              <p className="muted small">{brand.name ? `${brand.name}・` : ""}本命盤解讀</p>
               <h1>{client.name}</h1>
               <p className="muted">
                 {client.birth_local.replace("T", " ").slice(0, 16)}（{client.tz}）・{client.place || `${client.latitude}, ${client.longitude}`}
