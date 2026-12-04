@@ -79,3 +79,70 @@ export function rulerModifier(witnesses: boolean, score: number | null, lotName:
     client: "這方面有機會，也需要你自己用心經營，努力會反映在結果上。",
   };
 }
+
+// ── 其餘條目（行星落宮、行星狀態、其餘赫密斯點、時運） ─────────────────
+
+import { CONDITION_SOURCE, CONDITIONS } from "./readings/conditions";
+import { OTHER_LOT_SOURCE, OTHER_LOTS } from "./readings/other-lots";
+import { PLANET_HOUSE_SOURCE, PLANET_IN_HOUSE } from "./readings/planets-in-houses";
+import { LORD_IN_HOUSE, PROFECTION_HOUSE, RELEASING, TIMING_SOURCE } from "./readings/timing";
+
+const PLANET_ZH: Record<string, string> = {
+  sun: "太陽", moon: "月亮", mercury: "水星", venus: "金星", mars: "火星", jupiter: "木星", saturn: "土星",
+};
+const LOT_ZH: Record<string, string> = { eros: "愛欲點", necessity: "必然點", courage: "勇氣點", victory: "勝利點", nemesis: "報應點" };
+const houseTone = (h: number) => ([6, 8, 12].includes(h) ? -1 : [1, 10, 11].includes(h) ? 1 : 0);
+
+RULES.push(
+  ...Object.entries(PLANET_IN_HOUSE).flatMap(([planet, rows]) =>
+    rows.map(([pro, client], i) => ({
+      id: `planet.${planet}.house.${i + 1}`, condition: `${PLANET_ZH[planet]}落第 ${i + 1} 宮`, tags: ["行星落宮", PLANET_ZH[planet]],
+      pro, client, strength: houseTone(i + 1), source: PLANET_HOUSE_SOURCE, status: "draft" as const,
+    })),
+  ),
+  ...Object.entries(CONDITIONS).map(([key, c]) => ({
+    id: `condition.${key}`, condition: `行星${c.label}`, tags: ["行星狀態"], pro: c.pro, client: c.client,
+    strength: c.strength, source: CONDITION_SOURCE, status: "draft" as const,
+  })),
+  ...Object.entries(OTHER_LOTS).flatMap(([lot, rows]) =>
+    rows.map(([pro, client, strength], i) => ({
+      id: `${lot}.house.${i + 1}`, condition: `${LOT_ZH[lot]}落第 ${i + 1} 宮`, tags: [LOT_ZH[lot]],
+      pro, client, strength, source: OTHER_LOT_SOURCE, status: "draft" as const,
+    })),
+  ),
+  ...PROFECTION_HOUSE.map(([pro, client], i) => ({
+    id: `profection.house.${i + 1}`, condition: `小限到第 ${i + 1} 宮`, tags: ["小限"], pro, client,
+    strength: houseTone(i + 1), source: TIMING_SOURCE, status: "draft" as const,
+  })),
+  ...LORD_IN_HOUSE.map(([pro, client], i) => ({
+    id: `profection.lord.house.${i + 1}`, condition: `年主星在本命第 ${i + 1} 宮`, tags: ["小限"], pro, client,
+    strength: houseTone(i + 1), source: TIMING_SOURCE, status: "draft" as const,
+  })),
+  ...Object.entries(RELEASING).map(([key, r]) => ({
+    id: `releasing.${key}`, condition: `黃道釋放：${{ peak_strongest: "最強頂峰期", peak: "頂峰期", quiet: "平穩期", loosing: "解開束縛", spirit: "從精神點釋放", fortune: "從幸運點釋放" }[key]}`,
+    tags: ["黃道釋放"], pro: r.pro, client: r.client, strength: key.startsWith("peak") ? 1 : 0, source: TIMING_SOURCE, status: "draft" as const,
+  })),
+);
+
+export function rule(id: string) {
+  return RULES.find((r) => r.id === id);
+}
+
+/** 行星狀態要提的條目：本質狀態一項，加上重要的偶然狀態 */
+export function conditionRules(planet: string, d: { essential: Record<string, unknown>; malefic_contrary_to_sect: boolean; retrograde: boolean; under_beams: boolean; received_by_domicile_lord: boolean; afflicted_by_contrary_malefic: boolean; in_sect: boolean; house_strength: string; aversion_to_ascendant: boolean }) {
+  const keys: string[] = [];
+  const e = d.essential;
+  const ess = ["domicile", "exaltation", "detriment", "fall", "triplicity", "peregrine"].find((k) => e[k] === true);
+  if (ess) keys.push(ess);
+  if (d.malefic_contrary_to_sect) keys.push("malefic_contrary_to_sect");
+  else if (d.in_sect && ["mars", "saturn", "jupiter", "venus"].includes(planet)) keys.push("in_sect");
+  if (d.retrograde) keys.push("retrograde");
+  if (d.under_beams) keys.push("under_beams");
+  if (d.received_by_domicile_lord) keys.push("received");
+  if (d.afflicted_by_contrary_malefic) keys.push("afflicted_by_contrary_malefic");
+  if (d.house_strength === "angular") keys.push("angular");
+  if (d.aversion_to_ascendant) keys.push("cadent_bad");
+  return keys.map((k) => rule(`condition.${k}`)!).filter(Boolean);
+}
+
+export const fill = (text: string, planet: string) => text.replaceAll("{p}", PLANET_ZH[planet] ?? planet);

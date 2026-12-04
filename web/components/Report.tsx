@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { ChartSummary } from "@/components/ChartSummary";
 import { ChartWheel, type WheelStyle } from "@/components/ChartWheel";
-import { DignityTab, LotsTab, OverviewTab, ProfectionTab, ReleasingTab } from "@/components/WorkbenchTabs";
+import { DignityTab, LotsTab, OverviewTab, ProfectionTab, ReadingsTab, ReleasingTab } from "@/components/WorkbenchTabs";
 import { api, type Analysis, type Client } from "@/lib/api";
 
 function today() {
@@ -62,9 +62,10 @@ export function Report({ id }: { id: string }) {
           <section className="report-wheel"><ChartWheel chart={chart} style={style} /></section>
           <section><h2>行星位置與狀態</h2><OverviewTab chart={chart} topic={null} /></section>
           <section><h2>行星分數</h2><DignityTab chart={chart} /></section>
-          <section><h2>赫密斯點與解讀</h2><LotsTab chart={chart} highlight={[]} readingMode={mode} /></section>
+          <section><h2>赫密斯點</h2><LotsTab chart={chart} highlight={[]} readingMode={mode} /></section>
           <section><h2>本年時運（小限）</h2><ProfectionTab chart={chart} /></section>
           <section><h2>黃道釋放</h2><ReleasingTab chart={chart} /></section>
+          <section><h2>解讀</h2><ReadingsTab chart={chart} topic={null} readingMode={mode} /></section>
         </>
       )}
       {!chart && !error && <p className="muted">計算中…</p>}

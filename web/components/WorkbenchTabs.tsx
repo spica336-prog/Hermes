@@ -6,7 +6,7 @@ import {
   ALL_PLANETS, ASPECTS, OVERCOMING, CLASSICAL, HOUSE_TOPICS, LOTS, LOT_THEMES, PLANETS, PLANET_GLYPHS, RELATIONS,
   SIGNS, SIGN_RULERS, TOPICS, formatPos, scoreLabel,
 } from "@/lib/labels";
-import { RULES, rulerModifier } from "@/lib/interpretations";
+import { RULES, conditionRules, fill, rule, rulerModifier } from "@/lib/interpretations";
 
 // ── 共用 ──────────────────────────────────────────────────
 
@@ -453,5 +453,114 @@ export function ReadingMode({ mode, setMode }: { mode: "pro" | "client"; setMode
       <button className={mode === "pro" ? "active" : ""} onClick={() => setMode("pro")}>專業版</button>
       <button className={mode === "client" ? "active" : ""} onClick={() => setMode("client")}>客戶版</button>
     </div>
+  );
+}
+
+// ── 解讀分頁：行星、赫密斯點、時運 ─────────────────────────
+
+function Draft({ status }: { status: string }) {
+  return status === "draft" ? <span className="tag draft" title="Claude 起草，尚待占星師審閱">草稿</span> : null;
+}
+
+function RuleText({ id, mode, planet }: { id: string; mode: "pro" | "client"; planet?: string }) {
+  const r = rule(id);
+  if (!r) return null;
+  const text = mode === "pro" ? r.pro : r.client;
+  return <p>{planet ? fill(text, planet) : text}</p>;
+}
+
+export function ReadingsTab({ chart, topic, readingMode }: { chart: Analysis; topic: string | null; readingMode?: "pro" | "client" }) {
+  const [own, setMode] = useState<"pro" | "client">("client");
+  const mode = readingMode ?? own;
+  const t = topic ? TOPICS[topic] : null;
+  const relevant = (p: string) => {
+    if (!t) return true;
+    const ruled = t.houses.map((h) => SIGN_RULERS[houseSign(chart, h)]);
+    return t.houses.includes(chart.points[p].house) || ruled.includes(p);
+  };
+  const planets = CLASSICAL.filter(relevant);
+  const pf = chart.timing.profection;
+  const cur = chart.timing.releasing.spirit.current;
+  const curF = chart.timing.releasing.fortune.current;
+  const zrKey = (p?: { fortune_angle: string | null; loosing_of_bond: boolean }) =>
+    !p ? null : p.loosing_of_bond ? "loosing" : p.fortune_angle ?? "quiet";
+  return (
+    <>
+      <div className="row" style={{ marginBottom: 10 }}>
+        <p className="muted small" style={{ margin: 0 }}>
+          所有條目目前都是 Claude 起草的草稿，待你審閱修改。{t && `目前只列出與「${t.label}」相關的行星。`}
+        </p>
+        <span className="spacer" />
+        {!readingMode && <ReadingMode mode={mode} setMode={setMode} />}
+      </div>
+
+      <h3>行星</h3>
+      <div className="readings">
+        {planets.map((p) => {
+          const d = chart.dignities[p];
+          const pt = chart.points[p];
+          const conds = conditionRules(p, d);
+          return (
+            <div key={p} className="reading">
+              <div className="row" style={{ gap: 8 }}>
+                <strong>{PLANET_GLYPHS[p]} {PLANETS[p]}・第 {pt.house} 宮・{SIGNS[pt.sign]}</strong>
+                <Score value={d.total_score} />
+                <Draft status="draft" />
+              </div>
+              <RuleText id={`planet.${p}.house.${pt.house}`} mode={mode} />
+              {conds.length > 0 && (
+                <ul className="cond-list">
+                  {conds.map((r) => (
+                    <li key={r.id}><span className={`tag ${r.strength > 0 ? "good" : r.strength < 0 ? "bad" : ""}`}>{r.condition.replace("行星", "")}</span>
+                      {fill(mode === "pro" ? r.pro : r.client, p)}</li>
+                  ))}
+                </ul>
+              )}
+            </div>
+          );
+        })}
+      </div>
+
+      <h3>赫密斯點</h3>
+      <LotReading chart={chart} mode={mode} />
+      <div className="readings" style={{ marginTop: 12 }}>
+        {["eros", "necessity", "courage", "victory", "nemesis"].filter((k) => !t || t.lots.includes(k) || t.houses.includes(chart.lots[k].house)).map((k) => {
+          const lot = chart.lots[k];
+          return (
+            <div key={k} className="reading">
+              <div className="row" style={{ gap: 8 }}>
+                <strong>{LOTS[k]}・第 {lot.house} 宮・{SIGNS[lot.sign]}</strong>
+                <span className="muted small">{LOT_THEMES[k]}</span>
+                <Draft status="draft" />
+              </div>
+              <RuleText id={`${k}.house.${lot.house}`} mode={mode} />
+            </div>
+          );
+        })}
+      </div>
+
+      <h3>{chart.timing.on} 的時運</h3>
+      <div className="readings">
+        <div className="reading">
+          <div className="row" style={{ gap: 8 }}>
+            <strong>{pf.age} 歲・小限第 {pf.house} 宮・年主星{PLANETS[pf.lord_of_year]}</strong>
+            <Draft status="draft" />
+          </div>
+          <RuleText id={`profection.house.${pf.house}`} mode={mode} />
+          <RuleText id={`profection.lord.house.${pf.lord_house}`} mode={mode} />
+        </div>
+        {([["spirit", cur], ["fortune", curF]] as const).map(([lot, c]) => c && (
+          <div key={lot} className="reading">
+            <div className="row" style={{ gap: 8 }}>
+              <strong>從{LOTS[lot]}釋放・第 1 層{SIGNS[c.level1.sign]}・第 2 層{SIGNS[c.level2.sign]}</strong>
+              <Draft status="draft" />
+            </div>
+            <RuleText id={`releasing.${lot}`} mode={mode} />
+            <p><span className="tag">第 1 層</span>{(mode === "pro" ? rule(`releasing.${zrKey(c.level1)}`)?.pro : rule(`releasing.${zrKey(c.level1)}`)?.client)}</p>
+            <p><span className="tag">第 2 層</span>{(mode === "pro" ? rule(`releasing.${zrKey(c.level2)}`)?.pro : rule(`releasing.${zrKey(c.level2)}`)?.client)}</p>
+          </div>
+        ))}
+      </div>
+    </>
   );
 }

@@ -151,3 +151,8 @@ td.empty { color: var(--muted); padding: 28px 16px; text-align: center; }
   .report table, .reading, .card { break-inside: avoid; }
   a { color: inherit; }
 }
+
+.cond-list { margin: 8px 0 0; padding-left: 0; list-style: none; display: grid; gap: 6px; }
+.cond-list li { line-height: 1.6; }
+.cond-list .tag { margin-right: 6px; }
+.reading h3 { margin-top: 0; }
