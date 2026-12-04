@@ -81,3 +81,15 @@ def test_rule_edits(client):
     edits = {"asc.sign.0": {"client": "改寫", "status": "reviewed", "updated_at": "2026-12-04T12:00:00Z"}}
     assert client.put("/api/rules", json=edits).json() == edits
     assert client.get("/api/rules").json()["asc.sign.0"]["status"] == "reviewed"
+
+
+def test_sessions_and_followup(client):
+    login(client)
+    cid = client.post("/api/clients", json=SAMPLE).json()["id"]
+    assert client.get(f"/api/clients/{cid}/sessions").json() == []
+    notes = [
+        {"id": "a", "date": "2026-12-04", "title": "第一次解盤", "notes": "談事業", "followup": "2027-03-01"},
+        {"id": "b", "date": "2026-10-01", "title": "試解", "notes": "", "followup": "2026-11-01", "done": True},
+    ]
+    assert len(client.put(f"/api/clients/{cid}/sessions", json=notes).json()) == 2
+    assert client.get("/api/clients").json()[0]["next_followup"] == "2027-03-01"

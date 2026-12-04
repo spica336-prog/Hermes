@@ -224,3 +224,14 @@ tr.now td { background: var(--accent-soft); }
 .rule-body textarea { line-height: 1.7; resize: vertical; }
 .progress { display: inline-block; vertical-align: middle; width: 120px; height: 6px; border-radius: 3px; background: var(--line); margin-left: 8px; overflow: hidden; }
 .progress i { display: block; height: 100%; background: var(--good); }
+
+.sessions { display: grid; gap: 10px; }
+.session { border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; background: var(--wheel-alt); }
+.session-notes { white-space: pre-wrap; line-height: 1.7; margin: 8px 0 0; }
+.session-editor { margin-bottom: 12px; border-color: var(--accent); }
+.session-editor textarea { line-height: 1.7; resize: vertical; }
+.followups { margin-bottom: 14px; display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: baseline; }
+.followups ul { list-style: none; padding: 0; margin: 4px 0 0; width: 100%; display: flex; flex-wrap: wrap; gap: 6px 18px; }
+.followups li { display: flex; gap: 6px; align-items: baseline; }
+button.small { padding: 3px 10px; font-size: 13px; }
+@media (max-width: 600px) { .grid2 { grid-template-columns: 1fr; } }

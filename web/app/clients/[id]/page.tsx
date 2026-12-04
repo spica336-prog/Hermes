@@ -9,10 +9,11 @@ import { DignityTab, LotsTab, OverviewTab, ProfectionTab, ReadingsTab, Relations
 import { api, type Analysis, type Client } from "@/lib/api";
 import { TOPICS } from "@/lib/labels";
 import { TransitsTab } from "@/components/TransitsTab";
+import { SessionsTab } from "@/components/SessionsTab";
 
 const TABS = [
   ["overview", "總覽"], ["dignity", "行星狀態"], ["relations", "關係矩陣"],
-  ["lots", "赫密斯點"], ["profection", "本年時運"], ["releasing", "黃道釋放"], ["transits", "行運"], ["readings", "解讀"],
+  ["lots", "赫密斯點"], ["profection", "本年時運"], ["releasing", "黃道釋放"], ["transits", "行運"], ["readings", "解讀"], ["sessions", "記錄"],
 ] as const;
 type Tab = (typeof TABS)[number][0];
 
@@ -134,6 +135,7 @@ export default function WorkbenchPage() {
             {tab === "releasing" && <ReleasingTab chart={chart} />}
             {tab === "transits" && <TransitsTab chart={chart} />}
             {tab === "readings" && <ReadingsTab chart={chart} topic={topic} />}
+            {tab === "sessions" && <SessionsTab clientId={id} />}
           </div>
         </div>
       )}

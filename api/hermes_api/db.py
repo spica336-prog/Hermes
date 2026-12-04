@@ -52,6 +52,16 @@ class Report(Base):
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now, onupdate=_now)
 
 
+class ClientSessions(Base):
+    """每位客戶的解盤記錄（日期、主題、筆記、下次追蹤日），以 JSON 陣列存放。"""
+
+    __tablename__ = "client_sessions"
+
+    client_id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    data: Mapped[str] = mapped_column(Text, default="[]")
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now, onupdate=_now)
+
+
 class Setting(Base):
     """其他設定（例如占星師對解讀條目的修改），以 JSON 存放。"""
 

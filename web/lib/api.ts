@@ -23,7 +23,24 @@ export type Client = ClientIn & {
   id: number;
   sun_sign?: number | null;
   asc_sign?: number | null;
+  next_followup?: string | null;
 };
+
+/** 一次解盤的記錄 */
+export type SessionNote = {
+  id: string;
+  date: string;
+  title: string;
+  notes: string;
+  followup?: string; // 下次追蹤日
+  done?: boolean; // 追蹤已完成
+  updated_at?: string;
+};
+
+export function nextFollowup(sessions: SessionNote[]) {
+  const ds = sessions.filter((s) => s.followup && !s.done).map((s) => s.followup!).sort();
+  return ds[0] ?? null;
+}
 
 export type Point = {
   name: string;
@@ -189,6 +206,9 @@ export const api = {
   deleteClient: (id: string | number) => request<{ ok: boolean }>(`/api/clients/${id}`, { method: "DELETE" }),
   chart: (id: string | number, on: string) => request<Analysis>(`/api/clients/${id}/chart?on=${on}`),
   timezones: () => request<string[]>("/api/timezones"),
+  sessions: (id: string | number) => request<SessionNote[]>(`/api/clients/${id}/sessions`),
+  saveSessions: (id: string | number, list: SessionNote[]) =>
+    request<SessionNote[]>(`/api/clients/${id}/sessions`, { method: "PUT", body: JSON.stringify(list) }),
   ruleEdits: () => request<RuleEdits>("/api/rules"),
   saveRuleEdits: (edits: RuleEdits) => request<RuleEdits>("/api/rules", { method: "PUT", body: JSON.stringify(edits) }),
   report: (id: string | number) => request<ReportDoc | null>(`/api/clients/${id}/report`),

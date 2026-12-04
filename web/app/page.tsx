@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
 import { api, type Client } from "@/lib/api";
 import { SIGNS, SIGN_GLYPHS, elementOf } from "@/lib/labels";
+import { followupLabel } from "@/components/SessionsTab";
 
 function tagsOf(c: Client) {
   return (c.tags ?? "").split(/[,，、\s]+/).map((t) => t.trim()).filter(Boolean);
@@ -39,6 +40,10 @@ export default function ClientListPage() {
     return [...count.entries()].sort((a, b) => b[1] - a[1]);
   }, [clients]);
   const shown = clients?.filter((c) => !tag || tagsOf(c).includes(tag));
+  // 逾期或 30 天內要追蹤的客戶
+  const soon = new Date(Date.now() + 30 * 86400000).toISOString().slice(0, 10);
+  const due = (clients ?? []).filter((c) => c.next_followup && c.next_followup <= soon)
+    .sort((a, b) => a.next_followup!.localeCompare(b.next_followup!));
 
   return (
     <>
@@ -62,6 +67,24 @@ export default function ClientListPage() {
         )}
       </div>
       {error && <p className="error">{error}</p>}
+      {due.length > 0 && !q && !tag && (
+        <div className="card followups">
+          <strong>追蹤提醒</strong>
+          <span className="muted small">逾期或 30 天內要追蹤的客戶</span>
+          <ul>
+            {due.map((c) => {
+              const f = followupLabel(c.next_followup!);
+              return (
+                <li key={c.id}>
+                  <Link href={`/clients/${c.id}`}>{c.name}</Link>
+                  <span className={`tag ${f.cls}`}>{f.text}</span>
+                  <span className="muted small">{c.next_followup}</span>
+                </li>
+              );
+            })}
+          </ul>
+        </div>
+      )}
       <div className="card table-wrap" style={{ padding: 0 }}>
         <table>
           <thead>
@@ -73,6 +96,9 @@ export default function ClientListPage() {
                 <td>
                   <strong>{c.name}</strong>
                   {tagsOf(c).map((t) => <span key={t} className="tag">{t}</span>)}
+                  {c.next_followup && c.next_followup <= soon && (
+                    <span className={`tag ${followupLabel(c.next_followup).cls}`} title={`追蹤日 ${c.next_followup}`}>{followupLabel(c.next_followup).text}</span>
+                  )}
                 </td>
                 <td className="nowrap num-left">{c.birth_local.replace("T", " ").slice(0, 16)}</td>
                 <td>{c.place || <span className="muted">—</span>}</td>

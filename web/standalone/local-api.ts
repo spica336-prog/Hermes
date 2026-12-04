@@ -1,6 +1,7 @@
 // 獨立網頁版的 api：在瀏覽器內計算星盤，客戶資料存在 Claude 的私人資料庫（或本機瀏覽器）。
 // 匯出的名稱與型別和 lib/api.ts 相同，打包時以它取代 "@/lib/api"。
-import type { Analysis, Client, ClientIn, ReportDoc, RuleEdits } from "../lib/api";
+import type { Analysis, Client, ClientIn, ReportDoc, RuleEdits, SessionNote } from "../lib/api";
+import { nextFollowup } from "../lib/api";
 import { mergeRuleEdits } from "../lib/rule-edits";
 import { analysis, Series } from "../lib/engine";
 import { computeChart, signOf } from "../lib/engine/chart";
@@ -83,7 +84,7 @@ export function loadSeries(): Promise<Series> {
 
 // ── 客戶資料儲存 ─────────────────────────────────────────
 
-type ClientRecord = ClientIn & { id: number; created_at: string; updated_at: string; report?: ReportDoc | null };
+type ClientRecord = ClientIn & { id: number; created_at: string; updated_at: string; report?: ReportDoc | null; sessions?: SessionNote[] };
 
 interface Store {
   kind: "cloud" | "local";
@@ -203,8 +204,8 @@ async function find(id: string | number) {
 }
 
 function toClient(r: ClientRecord): Client {
-  const { created_at, updated_at, report, ...rest } = r;
-  return rest;
+  const { created_at, updated_at, report, sessions, ...rest } = r;
+  return { ...rest, next_followup: nextFollowup(sessions ?? []) };
 }
 
 
@@ -237,7 +238,7 @@ export async function importClients(text: string) {
     const clean = validate(r);
     const id = typeof r.id === "number" && !existing.has(r.id) ? r.id : Date.now() + added;
     const now = new Date().toISOString();
-    await s.put({ ...clean, id, created_at: r.created_at ?? now, updated_at: r.updated_at ?? now, report: r.report ?? null });
+    await s.put({ ...clean, id, created_at: r.created_at ?? now, updated_at: r.updated_at ?? now, report: r.report ?? null, sessions: Array.isArray(r.sessions) ? r.sessions : [] });
     added += 1;
   }
   return added;
@@ -272,7 +273,7 @@ export const api = {
   },
   updateClient: async (id: string | number, body: ClientIn) => {
     const old = await find(id);
-    const r: ClientRecord = { ...validate(body), id: old.id, created_at: old.created_at, updated_at: new Date().toISOString(), report: old.report ?? null };
+    const r: ClientRecord = { ...validate(body), id: old.id, created_at: old.created_at, updated_at: new Date().toISOString(), report: old.report ?? null, sessions: old.sessions ?? [] };
     await (await store()).put(r);
     return toClient(r);
   },
@@ -292,6 +293,12 @@ export const api = {
     const saved = { ...doc, updated_at: new Date().toISOString() };
     await (await store()).put({ ...old, report: JSON.parse(JSON.stringify(saved)) });
     return saved;
+  },
+  sessions: async (id: string | number): Promise<SessionNote[]> => (await find(id)).sessions ?? [],
+  saveSessions: async (id: string | number, list: SessionNote[]): Promise<SessionNote[]> => {
+    const old = await find(id);
+    await (await store()).put({ ...old, sessions: JSON.parse(JSON.stringify(list)) });
+    return list;
   },
   ruleEdits: async (): Promise<RuleEdits> => (await store()).getRules(),
   saveRuleEdits: async (e: RuleEdits): Promise<RuleEdits> => {
